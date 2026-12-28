@@ -2,6 +2,7 @@ import { Component, useEffect, useMemo, useState } from 'react'
 import { toolList } from './tools/registry'
 
 const THEME_KEY = 'thinkerkit.theme'
+const NAV_KEY = 'thinkerkit.navCollapsed'
 
 // 单个工具组件崩溃时兜底，避免整个应用白屏
 class ToolErrorBoundary extends Component {
@@ -79,6 +80,22 @@ export default function App() {
 
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'))
 
+  const [navCollapsed, setNavCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(NAV_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAV_KEY, navCollapsed ? '1' : '0')
+    } catch {
+      /* ignore */
+    }
+  }, [navCollapsed])
+
   // 弹窗里点「设置」→ 切到设置工具
   useEffect(() => {
     const off = window.api?.onOpenSettings ? window.api.onOpenSettings(() => setActiveId('settings')) : null
@@ -111,39 +128,54 @@ export default function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
+      <aside className={'sidebar' + (navCollapsed ? ' collapsed' : '')}>
         <div className="brand">
-          <span className="brand-mark">◆</span>
-          <span>Thinkerkit</span>
+          {!navCollapsed ? (
+            <>
+              <span className="brand-mark">◆</span>
+              <span className="brand-name">Thinkerkit</span>
+            </>
+          ) : null}
+          <button
+            className="nav-collapse-btn"
+            onClick={() => setNavCollapsed((v) => !v)}
+            title={navCollapsed ? '展开左侧导航' : '收起左侧导航'}
+            aria-label={navCollapsed ? '展开左侧导航' : '收起左侧导航'}
+          >
+            {navCollapsed ? '»' : '«'}
+          </button>
         </div>
         <nav className="nav">
           <button
             className={'nav-item' + (activeId === 'home' ? ' active' : '')}
             onClick={() => setActiveId('home')}
+            title="首页"
           >
             <span className="nav-icon">🏠</span>
-            <span>首页</span>
+            <span className="nav-label">首页</span>
           </button>
           {toolList.map((t) => (
             <button
               key={t.id}
               className={'nav-item' + (activeId === t.id ? ' active' : '')}
               onClick={() => setActiveId(t.id)}
-              title={t.description || t.name}
+              title={t.name}
             >
               <span className="nav-icon">{t.icon || '🧰'}</span>
-              <span>{t.name}</span>
+              <span className="nav-label">{t.name}</span>
             </button>
           ))}
         </nav>
         <div className="sidebar-foot">
-          <span>{window.api?.versions?.electron ? `Electron ${window.api.versions.electron}` : 'Thinkerkit'}</span>
+          {!navCollapsed ? (
+            <span className="foot-version">{window.api?.versions?.electron ? `Electron ${window.api.versions.electron}` : 'Thinkerkit'}</span>
+          ) : null}
           <button
             className="theme-toggle"
             onClick={toggleTheme}
             title="切换亮色 / 暗色"
           >
-            {theme === 'light' ? '🌙 暗色' : '☀️ 亮色'}
+            {navCollapsed ? (theme === 'light' ? '🌙' : '☀️') : theme === 'light' ? '🌙 暗色' : '☀️ 亮色'}
           </button>
         </div>
       </aside>

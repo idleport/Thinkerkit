@@ -81,6 +81,7 @@ const STYLE_PRESETS = [
 export default function SettingsTool() {
   const [s, setS] = useState(null)
   const [msg, setMsg] = useState('')
+  const [tab, setTab] = useState('providers') // providers | shortcut | translate | proxy
   const [testing, setTesting] = useState(false)
   const [saving, setSaving] = useState(false)
   const [proxyTesting, setProxyTesting] = useState(false)
@@ -331,15 +332,38 @@ export default function SettingsTool() {
     <section className="panel tool">
       <header className="tool-head">
         <h2>⚙️ 设置</h2>
-        <span className="muted">翻译接口与快捷键</span>
+        <span className="muted">点下方分类切换；改完任意分类点底部「保存」统一生效</span>
       </header>
 
+      <div className="settings-tabs">
+        {[
+          { id: 'providers', label: '接口配置' },
+          { id: 'shortcut', label: '快捷键' },
+          { id: 'translate', label: '翻译与提示词' },
+          { id: 'proxy', label: '网络代理' }
+        ].map((t) => (
+          <button
+            key={t.id}
+            className={'settings-tab' + (tab === t.id ? ' active' : '')}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'providers' ? (
       <div className="providers-block">
         <div className="section-row">
           <h3 className="section-title">翻译接口（可多选）</h3>
-          <button className="btn small" onClick={addProvider}>
-            + 添加接口
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn small" disabled={testing} onClick={test}>
+              {testing ? '测试中…' : '测试当前接口'}
+            </button>
+            <button className="btn small" onClick={addProvider}>
+              + 添加接口
+            </button>
+          </div>
         </div>
         <p className="muted">
           可配置多个接口，点某个卡片即设为「当前生效接口」（实心边框）。每个接口可单独配 Key、模型和代理。
@@ -531,92 +555,98 @@ export default function SettingsTool() {
           </div>
         ))}
       </div>
+      ) : null}
 
-      <div className="form">
-        <label>目标语言</label>
-        <select value={s.targetLang} onChange={(e) => change('targetLang', e.target.value)}>
-          {LANGS.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </select>
-
-        <label>触发模式</label>
-        <select value={s.triggerMode} onChange={(e) => change('triggerMode', e.target.value)}>
-          <option value="ask">每次询问（弹出窗口，点按钮才翻译）</option>
-          <option value="auto">自动翻译（弹出即翻译）</option>
-          <option value="off">关闭（不注册快捷键、不弹窗）</option>
-        </select>
-
-        <label>全局快捷键</label>
-        <div className="shortcut-row">
-          <input
-            type="text"
-            value={s.shortcut || ''}
-            onChange={(e) => change('shortcut', e.target.value)}
-            onKeyDown={onShortcutKeyDown}
-            placeholder="点击此框后直接按键，或输入如 CommandOrControl+Alt+T"
-            title="点击输入框后直接按下想要的快捷键即可填入"
-          />
-          <button className="btn primary" onClick={registerShortcut}>
-            注册
-          </button>
-          <button className="btn danger" disabled={!s.shortcut} onClick={clearShortcut}>
-            清除快捷键
-          </button>
-          <button className="btn" onClick={testShortcut}>
-            测试
-          </button>
+      {tab === 'shortcut' ? (
+      <div>
+        <p className="muted">
+          下面设置的是「选中文字后按一下就弹出小窗」的全局快捷键，<b>注册后立即生效</b>，不用点页面底部的「保存」。
+        </p>
+        <div className="form">
+          <label>全局快捷键</label>
+          <div className="shortcut-row">
+            <input
+              type="text"
+              value={s.shortcut || ''}
+              onChange={(e) => change('shortcut', e.target.value)}
+              onKeyDown={onShortcutKeyDown}
+              placeholder="点这里，然后直接按键盘（如 Ctrl+Alt+Q）"
+              title="点击输入框后直接按下想要的快捷键即可填入"
+            />
+            <button className="btn primary" onClick={registerShortcut}>
+              注册
+            </button>
+            <button className="btn danger" disabled={!s.shortcut} onClick={clearShortcut}>
+              清除快捷键
+            </button>
+            <button className="btn" onClick={testShortcut}>
+              测试
+            </button>
+          </div>
         </div>
-        <div className="wide hint">
-          {status.backend === 'kde' ? (
-            <>
-              点输入框后直接按下组合键（如 Ctrl+Alt+Q），再点「注册」即可——会直接注册为 <b>KDE 系统全局快捷键</b>（不再依赖在
-              Wayland 下容易失效的 Electron 快捷键接口）。生效后在任意程序里选中文字按该键，就会弹出显示原文的小窗。
-              点「测试」会立刻触发一次已注册的快捷键并尝试弹出小窗；「清除快捷键」会解绑指向本应用的全局快捷键。
-              改快捷键请以「注册 / 清除快捷键」按钮为准，页面底部的「保存」按钮只管翻译参数。
-            </>
-          ) : (
-            <>
-              点输入框后直接按下组合键（如 Ctrl+Alt+Q）即可填入，也可手动输入；点「注册」保存生效，「清除快捷键」注销并清空。
-              注册成功后，在任意程序里选中一段文字，再按该快捷键，就会弹出小窗口显示选中的原文。
-            </>
-          )}
+
+        <div className="shortcut-guide">
+          <div className="guide-step">
+            <span className="guide-num">1</span>
+            <span><b>点上面的输入框</b>，然后直接在键盘上按下想要的组合键（比如 Ctrl+Alt+Q）。按下去会自动填进框里，不用打字。</span>
+          </div>
+          <div className="guide-step">
+            <span className="guide-num">2</span>
+            <span><b>点绿色「注册」按钮</b>。下方显示「已生效」就绑好了（KDE 下会直接写进系统快捷键）。</span>
+          </div>
+          <div className="guide-step">
+            <span className="guide-num">3</span>
+            <span>去任意软件<b>选中一段文字，再按一下刚才那个键</b>，就会弹出小窗显示你选的文字。</span>
+          </div>
+          <p className="hint">
+            「清除快捷键」= 取消这个组合键绑定；「测试」= 不用按键盘，直接试着弹出一次小窗（按 Esc 可关小窗）。
+          </p>
         </div>
-        {shortcutMsg ? (
-          <div className={`wide ${status.ok ? 'status-ok' : 'status-bad'}`}>{shortcutMsg}</div>
-        ) : null}
 
-        <label>弹窗位置</label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={Boolean(s.popupAtCursor)}
-            onChange={(e) => change('popupAtCursor', e.target.checked)}
-          />
-          跟随鼠标光标
-        </label>
-
-        <label>最大字符数</label>
-        <input
-          type="number"
-          value={s.maxChars}
-          onChange={(e) => change('maxChars', e.target.value)}
-          min="200"
-          max="20000"
-        />
-
-        <div className="form-actions">
-          <button className="btn primary" disabled={saving} onClick={save}>
-            {saving ? '保存中…' : '保存'}
-          </button>
-          <button className="btn" disabled={testing} onClick={test}>
-            {testing ? '测试中…' : '测试当前接口'}
-          </button>
-          {msg ? <span className="muted">{msg}</span> : null}
+        <div className="form">
+          {shortcutMsg ? (
+            <div className={`wide ${status.ok ? 'status-ok' : 'status-bad'}`}>{shortcutMsg}</div>
+          ) : null}
+          <label>弹窗位置</label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={Boolean(s.popupAtCursor)}
+              onChange={(e) => change('popupAtCursor', e.target.checked)}
+            />
+            跟随鼠标光标
+          </label>
         </div>
       </div>
+      ) : null}
+
+      {tab === 'translate' ? (
+      <div>
+        <div className="form">
+          <label>目标语言</label>
+          <select value={s.targetLang} onChange={(e) => change('targetLang', e.target.value)}>
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+
+          <label>弹窗翻译方式</label>
+          <select value={s.triggerMode} onChange={(e) => change('triggerMode', e.target.value)}>
+            <option value="ask">手动确认（弹出窗口后点按钮才翻译）</option>
+            <option value="auto">自动翻译（打开翻译窗口即自动翻译）</option>
+          </select>
+
+          <label>最大字符数</label>
+          <input
+            type="number"
+            value={s.maxChars}
+            onChange={(e) => change('maxChars', e.target.value)}
+            min="200"
+            max="20000"
+          />
+        </div>
 
       <div className="prompt-block">
         <h3 className="section-title">翻译提示词</h3>
@@ -649,11 +679,14 @@ export default function SettingsTool() {
             恢复默认
           </button>
           <span className="hint">
-            改完点上方「保存」生效。目标语言由系统自动填入提示词，无需在这里重复写。
+            改完点最底部的「保存」生效。目标语言由系统自动填入提示词，无需在这里重复写。
           </span>
         </div>
       </div>
+      </div>
+      ) : null}
 
+      {tab === 'proxy' ? (
       <div className="proxy-block">
         <h3 className="section-title">网络代理</h3>
         <p className="muted">
@@ -716,44 +749,44 @@ export default function SettingsTool() {
         </div>
         <p className="hint">
           提示：本机常见代理为 127.0.0.1:17000。点「测试代理」会经当前代理访问
-          https://www.gstatic.com/generate_204 验证连通性（不消耗 API Key）。
+          https://www.gstatic.com/generate_204 验证连通性（不消耗 API Key）。改完记得点最底部「保存」。
         </p>
       </div>
+      ) : null}
 
-      <div className="settings-note">
-        <p className={status.ok ? 'status-ok' : 'status-bad'}>
-          快捷键状态：
-          {status.ok
-            ? `已生效（${status.accelerator}）${status.backend === 'kde' ? ' · 由 KDE 系统快捷键提供' : ''}`
-            : `未生效 — ${status.reason || '未知'}`}
-        </p>
-        {status.backend === 'kde' ? (
-          <div className="hint">
-            <p>
-              此处显示的是从 KDE 快捷键服务实时读取的真实绑定状态。点上方「注册 / 清除快捷键」会自动在 KDE 里新增、更新或解绑名为「Thinkerkit 选中文本」的条目，无需再手动去系统设置里配置。
+      {tab === 'shortcut' ? (
+        <div className="settings-note">
+          <p className={status.ok ? 'status-ok' : 'status-bad'}>
+            当前快捷键状态：
+            {status.ok
+              ? `已生效（${status.accelerator}）${status.backend === 'kde' ? ' · 由 KDE 系统快捷键提供' : ''}`
+              : `未生效${status.reason ? ' — ' + status.reason : ''}`}
+          </p>
+          {status.backend === 'kde' ? (
+            <p className="hint">
+              这里是直接从 KDE 快捷键服务读到的真实状态。点上方「注册 / 清除快捷键」会自动同步系统里的绑定，无需手动去系统设置配置。
             </p>
-            <p>
-              底层触发命令（供排查参考）：
+          ) : info.isWayland ? (
+            <p className="hint">
+              检测到 Wayland，当前未通过系统快捷键服务注册。如注册失败可手动在 KDE「系统设置 → 快捷键」绑定命令：
+              <br />
               <code>{info.translateCommand}</code>{' '}
               <button className="btn small" onClick={() => window.api.copyText(info.translateCommand)}>
                 复制命令
               </button>
             </p>
-          </div>
-        ) : info.isWayland ? (
-          <div className="hint">
-            <p>
-              检测到 Wayland：若上面显示未注册，可在 KDE「系统设置 → 快捷键 → 自定义」里新建命令快捷键并填入：
-            </p>
-            <p>
-              <code>{info.translateCommand}</code>{' '}
-              <button className="btn small" onClick={() => window.api.copyText(info.translateCommand)}>
-                复制命令
-              </button>
-            </p>
-          </div>
-        ) : null}
-        <p className="hint">
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="settings-footer">
+        <div className="form-actions" style={{ marginTop: 0 }}>
+          <button className="btn primary" disabled={saving} onClick={save}>
+            {saving ? '保存中…' : '保存设置'}
+          </button>
+          {msg ? <span className="muted">{msg}</span> : <span className="hint">保存对所有分类页里修改过的翻译参数生效（快捷键除外，快捷键点「注册」即生效）</span>}
+        </div>
+        <p className="hint" style={{ margin: '6px 0 0' }}>
           API Key 保存在本机（优先用系统密钥环加密），只在主进程使用，不会暴露给页面。
         </p>
       </div>
