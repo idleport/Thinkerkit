@@ -42,8 +42,8 @@ export function showTranslateWindow(payload) {
   }
 
   win = new BrowserWindow({
-    width: 440,
-    height: 320,
+    width: 520,
+    height: 360,
     frame: false,
     resizable: true,
     alwaysOnTop: true,

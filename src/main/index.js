@@ -52,11 +52,13 @@ function focusMainWindow(openSettings = false) {
 }
 
 function createWindow() {
-  mainWindow = new BrowserWindow({
+  const useSystemFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
+  const win = new BrowserWindow({
     width: 900,
     height: 640,
     minWidth: 760,
     minHeight: 520,
+    frame: useSystemFrame,
     backgroundColor: '#f5f7fa',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -65,14 +67,30 @@ function createWindow() {
       sandbox: false
     }
   })
+  mainWindow = win
 
   const devUrl = process.env.ELECTRON_RENDERER_URL
-  if (devUrl) mainWindow.loadURL(devUrl)
-  else mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+  if (devUrl) win.loadURL(devUrl)
+  else win.loadFile(join(__dirname, '../renderer/index.html'))
 
-  mainWindow.on('closed', () => {
-    mainWindow = null
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
   })
+  return win
+}
+
+/** 切换系统标题栏后重建主窗口并保留原尺寸位置（frame 仅在创建窗口时可指定） */
+function recreateMainWindow() {
+  const old = mainWindow
+  const bounds = old && !old.isDestroyed() ? old.getBounds() : null
+  mainWindow = null
+  if (old && !old.isDestroyed()) {
+    old.removeAllListeners('closed')
+    old.close()
+  }
+  const win = createWindow()
+  if (bounds) win.setBounds(bounds)
+  return win
 }
 
 function registerIpc() {
@@ -89,6 +107,10 @@ function registerIpc() {
   ipcMain.handle('settings:save', async (_e, patch) => {
     const p = patch || {}
     const { apiKey } = p
+    const prevUseFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
+    if (typeof p.useSystemTitleBar === 'boolean') {
+      saveConfig({ ui: { useSystemTitleBar: p.useSystemTitleBar } })
+    }
 
     // 多接口：传入 providers 时整体保存，并把新填的 Key 加密进对应项
     if (Array.isArray(p.providers)) {
@@ -148,6 +170,8 @@ function registerIpc() {
       console.error('[proxy] 应用代理失败:', err)
     }
     const status = isKdeDesktop() ? await refreshShortcutStatus() : registerGlobalShortcut()
+    const nextUseFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
+    if (nextUseFrame !== prevUseFrame) recreateMainWindow()
     return {
       ...getPublicSettings(),
       shortcut: status.ok ? status.accelerator : isKdeDesktop() ? '' : getPublicSettings().shortcut,

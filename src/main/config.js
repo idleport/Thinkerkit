@@ -51,6 +51,9 @@ const DEFAULTS = {
     proxyHost: '127.0.0.1',
     proxyPort: '17000',
     proxyBypass: 'localhost,127.0.0.1'
+  },
+  ui: {
+    useSystemTitleBar: true
   }
 }
 
@@ -167,6 +170,9 @@ export function getPublicSettings() {
       proxyHost: n.proxyHost,
       proxyPort: n.proxyPort,
       proxyBypass: n.proxyBypass
+    },
+    ui: {
+      useSystemTitleBar: !cfg.ui || cfg.ui.useSystemTitleBar !== false
     }
   }
 }

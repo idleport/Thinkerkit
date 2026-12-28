@@ -208,7 +208,8 @@ export default function SettingsTool() {
         shortcut: s.shortcut,
         popupAtCursor: s.popupAtCursor,
         maxChars: Number(s.maxChars) || 4000,
-        stylePrompt: s.stylePrompt || ''
+        stylePrompt: s.stylePrompt || '',
+        useSystemTitleBar: !s.ui || s.ui.useSystemTitleBar !== false
       }
       const ns = await window.api.saveSettings(patch)
       setS(ns)
@@ -356,7 +357,8 @@ export default function SettingsTool() {
           { id: 'providers', label: '接口配置' },
           { id: 'shortcut', label: '快捷键' },
           { id: 'translate', label: '翻译与提示词' },
-          { id: 'proxy', label: '网络代理' }
+          { id: 'proxy', label: '网络代理' },
+          { id: 'ui', label: '界面外观' }
         ].map((t) => (
           <button
             key={t.id}
@@ -699,9 +701,16 @@ export default function SettingsTool() {
         </div>
 
         <div className="form">
-          {shortcutMsg ? (
+          <div className="wide hint">翻译方式选好后需点最底部「保存设置」生效（弹窗底部的「以后自动翻译」勾选框也可随时切换手动/自动）。</div>
+        {shortcutMsg ? (
             <div className={`wide ${status.ok ? 'status-ok' : 'status-bad'}`}>{shortcutMsg}</div>
           ) : null}
+          <label>翻译方式</label>
+          <select value={s.triggerMode === 'auto' ? 'auto' : 'ask'} onChange={(e) => change('triggerMode', e.target.value)}>
+            <option value="ask">手动翻译（弹出窗口后，点「翻译」按钮才出译文）</option>
+            <option value="auto">自动翻译（按快捷键后窗口直接显示译文）</option>
+          </select>
+
           <label>弹窗位置</label>
           <label className="check">
             <input
@@ -725,12 +734,6 @@ export default function SettingsTool() {
                 {l.label}
               </option>
             ))}
-          </select>
-
-          <label>弹窗翻译方式</label>
-          <select value={s.triggerMode} onChange={(e) => change('triggerMode', e.target.value)}>
-            <option value="ask">手动确认（弹出窗口后点按钮才翻译）</option>
-            <option value="auto">自动翻译（打开翻译窗口即自动翻译）</option>
           </select>
 
           <label>最大字符数</label>
@@ -778,6 +781,33 @@ export default function SettingsTool() {
           </span>
         </div>
       </div>
+      </div>
+      ) : null}
+
+      {tab === 'ui' ? (
+      <div>
+        <h3 className="section-title">窗口标题栏</h3>
+        <div className="form">
+          <label>标题栏</label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={Boolean(s.ui && s.ui.useSystemTitleBar === false)}
+              onChange={(e) => setS((prev) => ({ ...prev, ui: { ...(prev.ui || {}), useSystemTitleBar: !e.target.checked } }))}
+            />
+            去除系统标题栏
+          </label>
+        </div>
+        <div className="shortcut-guide" style={{ marginTop: 14 }}>
+          <p className="hint" style={{ margin: 0 }}>
+            勾上则去掉系统标题栏和边框，不勾则恢复系统标题栏。改完点下方「保存并应用标题栏」立即生效。
+          </p>
+          <div>
+            <button className="btn primary" disabled={saving} onClick={() => save()}>
+              {saving ? '应用中…' : '保存并应用标题栏'}
+            </button>
+          </div>
+        </div>
       </div>
       ) : null}
 

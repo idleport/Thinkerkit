@@ -116,21 +116,13 @@ export default function TranslatePopup() {
   return (
     <div className="tp">
       <header className="tp-head">
-        <span>🈶 翻译</span>
+        <span>🈶 划词翻译（{auto ? '自动' : '手动'}）</span>
         <button className="tp-close" title="关闭" onClick={() => window.api.closeTranslateWindow()}>
           ✕
         </button>
       </header>
 
       <div className="tp-body">
-        <textarea
-          className="tp-src"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="选中文本后按快捷键，或在此粘贴…"
-          spellCheck={false}
-        />
-        {truncated ? <div className="tp-hint">原文过长，已截断后翻译</div> : null}
 
         <div className="tp-row">
           <label>
@@ -154,7 +146,7 @@ export default function TranslatePopup() {
           ) : result ? (
             <div className="tp-out">{result}</div>
           ) : (
-            <div className="tp-empty">{loading ? '……' : '译文会显示在这里'}</div>
+            <div className="tp-empty">{loading ? '正在翻译，请稍候…' : auto ? '译文会自动显示在这里' : '点「翻译」查看译文'}</div>
           )}
         </div>
       </div>

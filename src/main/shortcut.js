@@ -25,18 +25,18 @@ async function triggerFromSelection() {
     showTranslateWindow({
       text,
       targetLang: t.targetLang,
-      mode: t.triggerMode,
+      mode: t.triggerMode === 'auto' ? 'auto' : 'ask',
       truncated,
-      previewOnly: true
+      previewOnly: false
     })
   } catch (err) {
     console.error('[shortcut] 读取选中文本失败:', err)
     showTranslateWindow({
       text: '',
       targetLang: t.targetLang,
-      mode: 'ask',
+      mode: t.triggerMode === 'auto' ? 'auto' : 'ask',
       truncated: false,
-      previewOnly: true
+      previewOnly: false
     })
   }
 }
