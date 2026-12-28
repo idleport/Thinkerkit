@@ -207,9 +207,13 @@ export default function SettingsTool() {
         triggerMode: s.triggerMode,
         shortcut: s.shortcut,
         popupAtCursor: s.popupAtCursor,
+        popupWidth: Number(s.popupWidth) || 520,
+        popupHeight: Number(s.popupHeight) || 360,
         maxChars: Number(s.maxChars) || 4000,
         stylePrompt: s.stylePrompt || '',
-        useSystemTitleBar: !s.ui || s.ui.useSystemTitleBar !== false
+        useSystemTitleBar: !s.ui || s.ui.useSystemTitleBar !== false,
+        closeToTray: Boolean(s.ui && s.ui.closeToTray),
+        showOnStartup: !s.ui || s.ui.showOnStartup !== false
       }
       const ns = await window.api.saveSettings(patch)
       setS(ns)
@@ -720,6 +724,25 @@ export default function SettingsTool() {
             />
             跟随鼠标光标
           </label>
+
+          <label>弹窗宽度</label>
+          <input
+            type="number"
+            value={s.popupWidth ?? 520}
+            onChange={(e) => change('popupWidth', e.target.value)}
+            min="320"
+            max="1600"
+          />
+
+          <label>弹窗高度</label>
+          <input
+            type="number"
+            value={s.popupHeight ?? 360}
+            onChange={(e) => change('popupHeight', e.target.value)}
+            min="240"
+            max="1200"
+          />
+          <div className="wide hint">改完点最底部「保存设置」生效，单位是像素。</div>
         </div>
       </div>
       ) : null}
@@ -797,14 +820,32 @@ export default function SettingsTool() {
             />
             去除系统标题栏
           </label>
+
+          <label>退出方式</label>
+          <select
+            value={s.ui && s.ui.closeToTray ? 'tray' : 'exit'}
+            onChange={(e) => setS((prev) => ({ ...prev, ui: { ...(prev.ui || {}), closeToTray: e.target.value === 'tray' } }))}
+          >
+            <option value="exit">直接退出程序</option>
+            <option value="tray">最小化到系统托盘</option>
+          </select>
+
+          <label>启动时</label>
+          <select
+            value={!s.ui || s.ui.showOnStartup !== false ? 'show' : 'tray'}
+            onChange={(e) => setS((prev) => ({ ...prev, ui: { ...(prev.ui || {}), showOnStartup: e.target.value === 'show' } }))}
+          >
+            <option value="show">直接显示窗口</option>
+            <option value="tray">只显示系统托盘</option>
+          </select>
         </div>
         <div className="shortcut-guide" style={{ marginTop: 14 }}>
           <p className="hint" style={{ margin: 0 }}>
-            勾上则去掉系统标题栏和边框，不勾则恢复系统标题栏。改完点下方「保存并应用标题栏」立即生效。
+            改完点下方按钮保存并立即应用。选了最小化到托盘时，点窗口关闭按钮只会把窗口藏到托盘；要彻底退出请右键托盘图标选「退出程序」。
           </p>
           <div>
             <button className="btn primary" disabled={saving} onClick={() => save()}>
-              {saving ? '应用中…' : '保存并应用标题栏'}
+              {saving ? '应用中…' : '保存并应用窗口设置'}
             </button>
           </div>
         </div>

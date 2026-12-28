@@ -10,7 +10,7 @@ import {
   encryptProviderKey
 } from './config'
 import { translate, translateWithProvider } from './translator'
-import { showTranslateWindow, getTranslateInit, closeTranslateWindow } from './translateWindow'
+import { showTranslateWindow, getTranslateInit, closeTranslateWindow, applyTranslateWindowSize } from './translateWindow'
 import {
   registerGlobalShortcut,
   registerShortcut,
@@ -20,10 +20,12 @@ import {
   triggerFromSelectionNow
 } from './shortcut'
 import { isKdeDesktop } from './kdeShortcut.js'
+import { ensureTray, destroyTray, disposeTrayOnQuit } from './tray.js'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore.mjs'
 
 let mainWindow = null
+let isQuitting = false
 
 function getActiveProviderObject() {
   const t = loadConfig().translation
@@ -42,16 +44,41 @@ function getAppInfo() {
   return { platform: process.platform, isWayland, translateCommand, version: app.getVersion() }
 }
 
-function focusMainWindow(openSettings = false) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.show()
-    mainWindow.focus()
-    if (openSettings) mainWindow.webContents.send('app:openSettings')
+function uiPrefs() {
+  const u = loadConfig().ui || {}
+  return { closeToTray: Boolean(u.closeToTray), showOnStartup: u.showOnStartup !== false }
+}
+
+function quitApp() {
+  isQuitting = true
+  app.quit()
+}
+
+function syncTray() {
+  const { closeToTray, showOnStartup } = uiPrefs()
+  if (closeToTray || !showOnStartup) {
+    ensureTray({
+      onShow: () => focusMainWindow(false),
+      onOpenSettings: () => focusMainWindow(true),
+      onQuit: quitApp
+    })
+  } else {
+    destroyTray()
   }
 }
 
-function createWindow() {
+function focusMainWindow(openSettings = false) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow(openSettings)
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+  if (openSettings) mainWindow.webContents.send('app:openSettings')
+}
+
+function createWindow(openSettingsOnLoad = false) {
   const useSystemFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
   const win = new BrowserWindow({
     width: 900,
@@ -70,9 +97,20 @@ function createWindow() {
   mainWindow = win
 
   const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (openSettingsOnLoad) {
+    win.webContents.once('did-finish-load', () => {
+      if (!win.isDestroyed()) win.webContents.send('app:openSettings')
+    })
+  }
   if (devUrl) win.loadURL(devUrl)
   else win.loadFile(join(__dirname, '../renderer/index.html'))
 
+  win.on('close', (e) => {
+    if (!isQuitting && uiPrefs().closeToTray) {
+      e.preventDefault()
+      win.hide()
+    }
+  })
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
   })
@@ -84,7 +122,9 @@ function recreateMainWindow() {
   const old = mainWindow
   const bounds = old && !old.isDestroyed() ? old.getBounds() : null
   mainWindow = null
+  if (!old || old.isDestroyed()) return null
   if (old && !old.isDestroyed()) {
+    old.removeAllListeners('close')
     old.removeAllListeners('closed')
     old.close()
   }
@@ -108,9 +148,11 @@ function registerIpc() {
     const p = patch || {}
     const { apiKey } = p
     const prevUseFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
-    if (typeof p.useSystemTitleBar === 'boolean') {
-      saveConfig({ ui: { useSystemTitleBar: p.useSystemTitleBar } })
-    }
+    const uiPatch = {}
+    if (typeof p.useSystemTitleBar === 'boolean') uiPatch.useSystemTitleBar = p.useSystemTitleBar
+    if (typeof p.closeToTray === 'boolean') uiPatch.closeToTray = p.closeToTray
+    if (typeof p.showOnStartup === 'boolean') uiPatch.showOnStartup = p.showOnStartup
+    if (Object.keys(uiPatch).length) saveConfig({ ui: uiPatch })
 
     // 多接口：传入 providers 时整体保存，并把新填的 Key 加密进对应项
     if (Array.isArray(p.providers)) {
@@ -145,7 +187,7 @@ function registerIpc() {
 
     // 兼容旧扁平字段
     const clean = {}
-    for (const k of ['targetLang', 'triggerMode', 'shortcut', 'popupAtCursor', 'maxChars', 'stylePrompt']) {
+    for (const k of ['targetLang', 'triggerMode', 'shortcut', 'popupAtCursor', 'maxChars', 'stylePrompt', 'popupWidth', 'popupHeight']) {
       if (p[k] !== undefined) clean[k] = p[k]
     }
     saveConfig({ translation: clean })
@@ -172,6 +214,8 @@ function registerIpc() {
     const status = isKdeDesktop() ? await refreshShortcutStatus() : registerGlobalShortcut()
     const nextUseFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
     if (nextUseFrame !== prevUseFrame) recreateMainWindow()
+    if (p.popupWidth !== undefined || p.popupHeight !== undefined) applyTranslateWindowSize()
+    syncTray()
     return {
       ...getPublicSettings(),
       shortcut: status.ok ? status.accelerator : isKdeDesktop() ? '' : getPublicSettings().shortcut,
@@ -349,7 +393,12 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     registerIpc()
-    createWindow()
+    disposeTrayOnQuit()
+    app.on('before-quit', () => {
+      isQuitting = true
+    })
+    if (uiPrefs().showOnStartup) createWindow()
+    syncTray()
     refreshShortcutStatus().catch(() => {})
     // 启动时为每个已配置接口应用其代理
     try {
@@ -379,5 +428,6 @@ if (!gotLock) {
 }
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
+  const { closeToTray, showOnStartup } = uiPrefs()
+  if (!closeToTray && showOnStartup && process.platform !== 'darwin') app.quit()
 })

@@ -1,5 +1,6 @@
 import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
+import { loadConfig } from './config'
 
 let win = null
 let pending = null
@@ -23,7 +24,15 @@ function positionWindow(w, atCursor) {
   w.setPosition(Math.round(x), Math.round(y), false)
 }
 
+function getPopupSize() {
+  const t = loadConfig().translation || {}
+  const width = Math.min(1600, Math.max(320, Number(t.popupWidth) || 520))
+  const height = Math.min(1200, Math.max(240, Number(t.popupHeight) || 360))
+  return { width, height }
+}
+
 export function showTranslateWindow(payload) {
+  const size = getPopupSize()
   const data = {
     text: payload.text || '',
     targetLang: payload.targetLang || 'zh-CN',
@@ -35,6 +44,7 @@ export function showTranslateWindow(payload) {
 
   if (win && !win.isDestroyed()) {
     win.webContents.send('translate:init', data)
+    win.setSize(size.width, size.height)
     positionWindow(win, true)
     win.show()
     win.focus()
@@ -42,8 +52,8 @@ export function showTranslateWindow(payload) {
   }
 
   win = new BrowserWindow({
-    width: 520,
-    height: 360,
+    width: size.width,
+    height: size.height,
     frame: false,
     resizable: true,
     alwaysOnTop: true,
@@ -82,4 +92,13 @@ export function getTranslateInit() {
 
 export function closeTranslateWindow() {
   if (win && !win.isDestroyed()) win.close()
+}
+
+export function applyTranslateWindowSize() {
+  if (win && !win.isDestroyed()) {
+    const { width, height } = getPopupSize()
+    win.setSize(width, height)
+    return { width, height }
+  }
+  return null
 }

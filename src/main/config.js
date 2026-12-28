@@ -42,6 +42,8 @@ const DEFAULTS = {
     triggerMode: 'ask',
     shortcut: 'CommandOrControl+Alt+T',
     popupAtCursor: true,
+    popupWidth: 520,
+    popupHeight: 360,
     maxChars: 4000,
     stylePrompt: DEFAULT_STYLE_PROMPT
   },
@@ -53,7 +55,9 @@ const DEFAULTS = {
     proxyBypass: 'localhost,127.0.0.1'
   },
   ui: {
-    useSystemTitleBar: true
+    useSystemTitleBar: true,
+    closeToTray: false,
+    showOnStartup: true
   }
 }
 
@@ -161,6 +165,8 @@ export function getPublicSettings() {
     triggerMode: t.triggerMode,
     shortcut: t.shortcut,
     popupAtCursor: t.popupAtCursor,
+    popupWidth: t.popupWidth || 520,
+    popupHeight: t.popupHeight || 360,
     maxChars: t.maxChars,
     stylePrompt: t.stylePrompt,
     hasApiKey: providers.some((p) => p.hasApiKey),
@@ -172,7 +178,9 @@ export function getPublicSettings() {
       proxyBypass: n.proxyBypass
     },
     ui: {
-      useSystemTitleBar: !cfg.ui || cfg.ui.useSystemTitleBar !== false
+      useSystemTitleBar: !cfg.ui || cfg.ui.useSystemTitleBar !== false,
+      closeToTray: Boolean(cfg.ui && cfg.ui.closeToTray),
+      showOnStartup: !cfg.ui || cfg.ui.showOnStartup !== false
     }
   }
 }
