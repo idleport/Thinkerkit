@@ -6,6 +6,7 @@ import { DEFAULT_STYLE_PROMPT } from './translationCore.mjs'
 function defaultProvider(id, baseURL, model) {
   return {
     id,
+    kind: 'openai',
     name: id,
     baseURL,
     model,
@@ -175,8 +176,10 @@ function toPublicProvider(p) {
   const key = getProviderApiKey(p)
   return {
     id: p.id || 'current',
+    kind: p.kind || 'openai',
     name: p.name || p.id || 'current',
     baseURL: p.baseURL || '',
+    email: p.email || '',
     model: p.model || '',
     proxyMode: p.proxyMode || 'direct',
     proxyProtocol: p.proxyProtocol || 'http',
@@ -221,6 +224,9 @@ export function getActiveProviderConfig() {
     const p = t.providers[Math.min(idx, t.providers.length - 1)] || {}
     return {
       id: p.id || 'current',
+      kind: p.kind || 'openai',
+      name: p.name || p.id || 'current',
+      email: p.email || '',
       baseURL: p.baseURL || t.baseURL,
       model: p.model || t.model,
       apiKey: getProviderApiKey(p),
@@ -236,6 +242,9 @@ export function getActiveProviderConfig() {
   // 旧配置：用 translation 顶层字段
   return {
     id: t.provider,
+    kind: t.kind || 'openai',
+    name: t.provider,
+    email: '',
     baseURL: t.baseURL,
     model: t.model,
     apiKey: getApiKey(),
@@ -249,9 +258,11 @@ export function saveProviders(providers, currentIndex) {
   const normalized = providers
     .map((p, i) => ({
       id: p.id || `provider-${i}`,
+      kind: p.kind || 'openai',
       name: p.name || p.id || `provider-${i}`,
       baseURL: p.baseURL || '',
       model: p.model || '',
+      email: p.email || '',
       apiKeyEnc: p.apiKeyEnc || null,
       apiKeyPlain: p.apiKeyPlain || null,
       proxyMode: p.proxyMode || 'direct',

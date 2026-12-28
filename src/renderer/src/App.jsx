@@ -167,9 +167,6 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          {!navCollapsed ? (
-            <span className="foot-version">{window.api?.versions?.electron ? `Electron ${window.api.versions.electron}` : 'Thinkerkit'}</span>
-          ) : null}
           <button
             className="theme-toggle"
             onClick={toggleTheme}

@@ -95,9 +95,11 @@ function registerIpc() {
       const withKeys = p.providers.map((item) => {
         const base = {
           id: item.id,
+          kind: item.kind || 'openai',
           name: item.name,
           baseURL: item.baseURL,
           model: item.model,
+          email: item.email || '',
           proxyMode: item.proxyMode,
           proxyProtocol: item.proxyProtocol,
           proxyHost: item.proxyHost,

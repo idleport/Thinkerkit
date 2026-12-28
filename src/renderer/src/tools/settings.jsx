@@ -97,6 +97,8 @@ export default function SettingsTool() {
   const [testMsgs, setTestMsgs] = useState({}) // providerId -> 测试结果
   // 快捷键
   const [shortcutMsg, setShortcutMsg] = useState('')
+  // 待添加的接口类型（所有 hook 必须放在下方 if (!s) 提前 return 之前）
+  const [addKind, setAddKind] = useState('openai')
 
   useEffect(() => {
     let alive = true
@@ -144,14 +146,24 @@ export default function SettingsTool() {
     setProviders((prev) => prev.map((p, i) => (i === idx ? { ...p, [key]: value } : p)))
   }
 
-  function addProvider() {
+  const PROVIDER_KIND_LABELS = {
+    openai: '大模型',
+    deepl: 'DeepL API',
+    mymemory: '免 Key'
+  }
+
+  function addProvider(kind = 'openai') {
+    const stamp = Date.now()
+    const preset =
+      kind === 'deepl'
+        ? { id: `deepl-${stamp}`, kind: 'deepl', name: 'DeepL 翻译', baseURL: 'https://api-free.deepl.com', model: '', email: '' }
+        : kind === 'mymemory'
+          ? { id: `mymemory-${stamp}`, kind: 'mymemory', name: 'MyMemory（免 Key）', baseURL: 'https://api.mymemory.translated.net', model: '', email: '' }
+          : { id: `custom-${stamp}`, kind: 'openai', name: '新接口', baseURL: '', model: '', email: '' }
     setProviders((prev) => [
       ...prev,
       {
-        id: `custom-${Date.now()}`,
-        name: '新接口',
-        baseURL: '',
-        model: '',
+        ...preset,
         hasApiKey: false,
         proxyMode: 'direct',
         proxyProtocol: 'http',
@@ -169,17 +181,21 @@ export default function SettingsTool() {
     else if (idx === curIdx) setCurIdx(0)
   }
 
-  async function save() {
+  async function save(targetIdx = null) {
     setSaving(true)
     setMsg('')
     try {
+      const effectiveIdx = Number.isInteger(targetIdx) ? targetIdx : curIdx
+      if (Number.isInteger(targetIdx)) setCurIdx(effectiveIdx)
       const patch = {
-        currentIndex: curIdx,
+        currentIndex: effectiveIdx,
         providers: providers.map((p) => ({
           id: p.id,
+          kind: p.kind || 'openai',
           name: p.name,
           baseURL: p.baseURL,
           model: p.model,
+          email: p.email || '',
           proxyMode: p.proxyMode,
           proxyProtocol: p.proxyProtocol,
           proxyHost: p.proxyHost,
@@ -199,7 +215,7 @@ export default function SettingsTool() {
       setProviders(ns.providers || [])
       setCurIdx(ns.currentIndex || 0)
       setPKeys({})
-      setMsg('已保存')
+      setMsg(Number.isInteger(targetIdx) ? `已切换为「${ns.providers?.[effectiveIdx]?.name || ''}」并保存生效` : '已保存')
     } catch (err) {
       setMsg('保存失败：' + ((err && err.message) || err))
     } finally {
@@ -355,19 +371,27 @@ export default function SettingsTool() {
       {tab === 'providers' ? (
       <div className="providers-block">
         <div className="section-row">
-          <h3 className="section-title">翻译接口（可多选）</h3>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn small" disabled={testing} onClick={test}>
-              {testing ? '测试中…' : '测试当前接口'}
-            </button>
-            <button className="btn small" onClick={addProvider}>
+          <h3 className="section-title">翻译接口（多种方式可并存）</h3>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <select
+              value={addKind}
+              onChange={(e) => setAddKind(e.target.value)}
+              style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--input-bg)', color: 'var(--text)', fontSize: 13 }}
+              title="选择要新增的翻译方式"
+            >
+              <option value="openai">大模型兼容接口</option>
+              <option value="deepl">DeepL 官方 API（免费 50 万字/月）</option>
+              <option value="mymemory">MyMemory（官方免 Key）</option>
+            </select>
+            <button className="btn small primary" onClick={() => addProvider(addKind)}>
               + 添加接口
             </button>
           </div>
         </div>
         <p className="muted">
-          可配置多个接口，点某个卡片即设为「当前生效接口」（实心边框）。每个接口可单独配 Key、模型和代理。
+          支持三种翻译方式并存：大模型、DeepL 官方机器翻译、MyMemory 免 Key 接口。直接点卡片上的<b>「使用」</b>即可立即切换并保存；也可以点卡片选中后再点底部保存。
         </p>
+        {msg ? <p className={msg.includes('失败') ? 'status-bad' : 'status-ok'} style={{ margin: '4px 0' }}>{msg}</p> : null}
 
         {providers.map((p, idx) => (
           <div
@@ -384,10 +408,26 @@ export default function SettingsTool() {
                   onChange={(e) => updateProvider(idx, { name: e.target.value })}
                   placeholder="接口名称"
                 />
-                {p.hasApiKey ? <span className="tag ok">已配 Key</span> : <span className="tag">未配 Key</span>}
+                <span className="tag">{PROVIDER_KIND_LABELS[p.kind || 'openai'] || '大模型'}</span>
+                {(p.kind || 'openai') !== 'mymemory' ? (
+                  p.hasApiKey ? <span className="tag ok">已配 Key</span> : <span className="tag">未配 Key</span>
+                ) : (
+                  <span className="tag ok">无需 Key</span>
+                )}
                 {idx === curIdx ? <span className="tag cur">当前</span> : null}
               </div>
               <div className="provider-card-actions">
+                <button
+                  className={'btn small' + (idx === curIdx ? '' : ' primary')}
+                  disabled={idx === curIdx || saving}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    save(idx)
+                  }}
+                  title={idx === curIdx ? '当前正在使用这个接口' : '立即切换为当前生效接口并保存'}
+                >
+                  使用
+                </button>
                 <button
                   className="btn small"
                   onClick={(e) => {
@@ -411,91 +451,146 @@ export default function SettingsTool() {
             </div>
 
             <div className="form">
-              <label>接口地址 baseURL</label>
-              <input
-                type="text"
-                value={p.baseURL || ''}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => updateProvider(idx, { baseURL: e.target.value })}
-                placeholder="https://api.groq.com/openai/v1"
-              />
+              {(p.kind || 'openai') === 'openai' ? (
+                <>
+                  <label>接口地址 baseURL</label>
+                  <input
+                    type="text"
+                    value={p.baseURL || ''}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateProvider(idx, { baseURL: e.target.value })}
+                    placeholder="https://api.groq.com/openai/v1"
+                  />
 
-              <label>模型 model</label>
-              <div className="model-row">
-                <input
-                  type="text"
-                  value={p.model || ''}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => updateProvider(idx, { model: e.target.value })}
-                  placeholder="llama-3.3-70b-versatile"
-                />
-                <button
-                  className="btn"
-                  disabled={loadingModels}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    fetchModels(idx)
-                  }}
-                >
-                  {loadingModels ? '拉取中…' : '拉取模型'}
-                </button>
-              </div>
-
-              {modelErr ? <div className="wide status-bad">{modelErr}</div> : null}
-
-              {models.length > 0 ? (
-                <div className="wide model-list">
-                  <div className="model-list-head">
-                    <span className="muted">共 {models.length} 个模型，点击选择</span>
+                  <label>模型 model</label>
+                  <div className="model-row">
                     <input
-                      className="model-filter"
                       type="text"
-                      value={modelFilter}
+                      value={p.model || ''}
                       onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => setModelFilter(e.target.value)}
-                      placeholder="筛选…"
+                      onChange={(e) => updateProvider(idx, { model: e.target.value })}
+                      placeholder="llama-3.3-70b-versatile"
                     />
+                    <button
+                      className="btn"
+                      disabled={loadingModels}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        fetchModels(idx)
+                      }}
+                    >
+                      {loadingModels ? '拉取中…' : '拉取模型'}
+                    </button>
                   </div>
-                  <div className="model-options">
-                    {models
-                      .filter((m) => {
-                        const q = modelFilter.trim().toLowerCase()
-                        if (!q) return true
-                        return (m.id + ' ' + m.name + ' ' + (m.ownedBy || ''))
-                          .toLowerCase()
-                          .includes(q)
-                      })
-                      .map((m) => (
-                        <button
-                          key={m.id}
-                          className={'model-item' + (m.id === p.model ? ' active' : '')}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            updateProvider(idx, { model: m.id })
-                          }}
-                          title={m.description || m.id}
-                        >
-                          <span className="model-id">{m.id}</span>
-                          {m.contextLength || m.ownedBy ? (
-                            <span className="model-meta">
-                              {m.contextLength ? `${m.contextLength} ctx` : ''}
-                              {m.ownedBy ? `${m.contextLength ? ' · ' : ''}${m.ownedBy}` : ''}
-                            </span>
-                          ) : null}
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              ) : null}
 
-              <label>API Key</label>
-              <input
-                type="password"
-                value={pKeys[p.id] ?? ''}
-                onClick={(e) => e.stopPropagation()}
-                onChange={(e) => setPKeys((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                placeholder={p.hasApiKey ? '已配置（留空则不修改）' : '粘贴该接口的 API Key'}
-              />
+                  {modelErr ? <div className="wide status-bad">{modelErr}</div> : null}
+
+                  {models.length > 0 ? (
+                    <div className="wide model-list">
+                      <div className="model-list-head">
+                        <span className="muted">共 {models.length} 个模型，点击选择</span>
+                        <input
+                          className="model-filter"
+                          type="text"
+                          value={modelFilter}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => setModelFilter(e.target.value)}
+                          placeholder="筛选…"
+                        />
+                      </div>
+                      <div className="model-options">
+                        {models
+                          .filter((m) => {
+                            const q = modelFilter.trim().toLowerCase()
+                            if (!q) return true
+                            return (m.id + ' ' + m.name + ' ' + (m.ownedBy || ''))
+                              .toLowerCase()
+                              .includes(q)
+                          })
+                          .map((m) => (
+                            <button
+                              key={m.id}
+                              className={'model-item' + (m.id === p.model ? ' active' : '')}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                updateProvider(idx, { model: m.id })
+                              }}
+                              title={m.description || m.id}
+                            >
+                              <span className="model-id">{m.id}</span>
+                              {m.contextLength || m.ownedBy ? (
+                                <span className="model-meta">
+                                  {m.contextLength ? `${m.contextLength} ctx` : ''}
+                                  {m.ownedBy ? `${m.contextLength ? ' · ' : ''}${m.ownedBy}` : ''}
+                                </span>
+                              ) : null}
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <label>API Key</label>
+                  <input
+                    type="password"
+                    value={pKeys[p.id] ?? ''}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setPKeys((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                    placeholder={p.hasApiKey ? '已配置（留空则不修改）' : '粘贴该接口的 API Key'}
+                  />
+                </>
+              ) : p.kind === 'deepl' ? (
+                <>
+                  <label>DeepL 版本</label>
+                  <select
+                    value={p.baseURL && p.baseURL.includes('api-free') ? 'free' : p.baseURL && p.baseURL.includes('api.deepl.com') ? 'pro' : 'free'}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) =>
+                      updateProvider(idx, {
+                        baseURL: e.target.value === 'pro' ? 'https://api.deepl.com' : 'https://api-free.deepl.com'
+                      })
+                    }
+                  >
+                    <option value="free">API Free（免费版，每月 50 万字符免费）</option>
+                    <option value="pro">API Pro（付费专业版）</option>
+                  </select>
+
+                  <label>DeepL API Key</label>
+                  <input
+                    type="password"
+                    value={pKeys[p.id] ?? ''}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setPKeys((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                    placeholder={p.hasApiKey ? '已配置（留空则不修改）' : '粘贴你的 DeepL API Key'}
+                  />
+                  <div className="wide hint">
+                    走 DeepL 官方机器翻译接口（{p.baseURL || 'https://api-free.deepl.com'}/v2/translate），只收 Key，不需要模型名；「翻译与提示词」页里的风格提示词对 DeepL 不生效。海外访问不通时可在下方单独给它配代理，改完点底部「保存」并点卡片上的「测试」验证。
+                  </div>
+                </>
+              ) : (
+                <>
+                  <label>接口地址</label>
+                  <input
+                    type="text"
+                    value={p.baseURL || ''}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateProvider(idx, { baseURL: e.target.value })}
+                    placeholder="https://api.mymemory.translated.net"
+                  />
+
+                  <label>联系邮箱（可选）</label>
+                  <input
+                    type="text"
+                    value={p.email || ''}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateProvider(idx, { email: e.target.value })}
+                    placeholder="不填也能免 Key 用；填自己的邮箱可提升每日免费额度"
+                  />
+                  <div className="wide hint">
+                    走 MyMemory 官方翻译接口，<b>不需要 API Key</b>。免费额度：不填邮箱 5000 字符/天，填邮箱 50000 字符/天（按网络出口 IP 计算，共享网络下可能被别人先用完）。单次最多 500 字节（约 150 个汉字），超长会自动截断；风格提示词不生效。改完点底部「保存」并点「测试」验证。
+                  </div>
+                </>
+              )}
 
               <label>该接口的代理</label>
               <select
@@ -651,7 +746,7 @@ export default function SettingsTool() {
       <div className="prompt-block">
         <h3 className="section-title">翻译提示词</h3>
         <p className="muted">
-          基础要求（只输出译文、保留换行）始终生效；下面是你的「附加要求」，可自由修改，影响翻译的风格与术语处理。
+          这里的提示词<b>只对「大模型接口」生效</b>（DeepL、MyMemory 等机器翻译 API 不接收提示词）。基础要求始终生效，下面是你的「附加要求」。
         </p>
         <div className="form">
           <label>风格预设</label>
@@ -781,7 +876,7 @@ export default function SettingsTool() {
 
       <div className="settings-footer">
         <div className="form-actions" style={{ marginTop: 0 }}>
-          <button className="btn primary" disabled={saving} onClick={save}>
+          <button className="btn primary" disabled={saving} onClick={() => save()}>
             {saving ? '保存中…' : '保存设置'}
           </button>
           {msg ? <span className="muted">{msg}</span> : <span className="hint">保存对所有分类页里修改过的翻译参数生效（快捷键除外，快捷键点「注册」即生效）</span>}
