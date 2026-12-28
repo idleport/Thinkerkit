@@ -1,0 +1,357 @@
+import { app, BrowserWindow, ipcMain, clipboard } from 'electron'
+import { join } from 'node:path'
+import {
+  loadConfig,
+  getPublicSettings,
+  saveConfig,
+  setApiKey,
+  saveProviders,
+  decryptProviderKey,
+  encryptProviderKey
+} from './config'
+import { translate, translateWithProvider } from './translator'
+import { showTranslateWindow, getTranslateInit, closeTranslateWindow } from './translateWindow'
+import {
+  registerGlobalShortcut,
+  registerShortcut,
+  clearShortcut,
+  refreshShortcutStatus,
+  testShortcutNow,
+  triggerFromSelectionNow
+} from './shortcut'
+import { isKdeDesktop } from './kdeShortcut.js'
+import { applyProxy, getTranslateSession } from './netSession'
+import { normalizeModels } from './modelsCore.mjs'
+
+let mainWindow = null
+
+function getActiveProviderObject() {
+  const t = loadConfig().translation
+  if (Array.isArray(t.providers) && t.providers.length) {
+    const idx = Number.isInteger(t.currentIndex) ? t.currentIndex : 0
+    return t.providers[Math.min(idx, t.providers.length - 1)]
+  }
+  return t
+}
+
+function getAppInfo() {
+  const isWayland = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY)
+  const translateCommand = app.isPackaged
+    ? `${process.execPath} --translate`
+    : `${process.execPath} ${app.getAppPath()} --translate`
+  return { platform: process.platform, isWayland, translateCommand, version: app.getVersion() }
+}
+
+function focusMainWindow(openSettings = false) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+    if (openSettings) mainWindow.webContents.send('app:openSettings')
+  }
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 900,
+    height: 640,
+    minWidth: 760,
+    minHeight: 520,
+    backgroundColor: '#f5f7fa',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (devUrl) mainWindow.loadURL(devUrl)
+  else mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+}
+
+function registerIpc() {
+  ipcMain.handle('settings:get', async () => {
+    const st = await refreshShortcutStatus()
+    return {
+      ...getPublicSettings(),
+      shortcut: st.ok ? st.accelerator : '',
+      shortcutStatus: st,
+      info: getAppInfo()
+    }
+  })
+
+  ipcMain.handle('settings:save', async (_e, patch) => {
+    const p = patch || {}
+    const { apiKey } = p
+
+    // 多接口：传入 providers 时整体保存，并把新填的 Key 加密进对应项
+    if (Array.isArray(p.providers)) {
+      const withKeys = p.providers.map((item) => {
+        const base = {
+          id: item.id,
+          name: item.name,
+          baseURL: item.baseURL,
+          model: item.model,
+          proxyMode: item.proxyMode,
+          proxyProtocol: item.proxyProtocol,
+          proxyHost: item.proxyHost,
+          proxyPort: item.proxyPort,
+          proxyBypass: item.proxyBypass
+        }
+        const key =
+          typeof item.apiKey === 'string' && item.apiKey.length
+            ? item.apiKey
+            : typeof item.apiKey === 'string'
+              ? ''
+              : undefined
+        if (key !== undefined) {
+          if (key) Object.assign(base, encryptProviderKey(key))
+          else Object.assign(base, { apiKeyEnc: null, apiKeyPlain: null })
+        }
+        return base
+      })
+      saveProviders(withKeys, p.currentIndex)
+    }
+
+    // 兼容旧扁平字段
+    const clean = {}
+    for (const k of ['targetLang', 'triggerMode', 'shortcut', 'popupAtCursor', 'maxChars', 'stylePrompt']) {
+      if (p[k] !== undefined) clean[k] = p[k]
+    }
+    saveConfig({ translation: clean })
+    if (typeof apiKey === 'string' && apiKey.length) setApiKey(apiKey)
+
+    // 给每个接口应用其各自代理
+    try {
+      const pub = getPublicSettings()
+      for (const prov of pub.providers) {
+        await applyProxy(
+          {
+            proxyMode: prov.proxyMode,
+            proxyProtocol: prov.proxyProtocol,
+            proxyHost: prov.proxyHost,
+            proxyPort: prov.proxyPort,
+            proxyBypass: prov.proxyBypass
+          },
+          prov.id
+        )
+      }
+    } catch (err) {
+      console.error('[proxy] 应用代理失败:', err)
+    }
+    const status = isKdeDesktop() ? await refreshShortcutStatus() : registerGlobalShortcut()
+    return {
+      ...getPublicSettings(),
+      shortcut: status.ok ? status.accelerator : isKdeDesktop() ? '' : getPublicSettings().shortcut,
+      shortcutStatus: status,
+      info: getAppInfo()
+    }
+  })
+
+  // ---- 快捷键注册 / 清除 / 测试 ----
+  ipcMain.handle('shortcut:get', async () => refreshShortcutStatus())
+
+  ipcMain.handle('shortcut:register', async (_e, payload) => {
+    const acc = typeof payload === 'string' ? payload : payload && payload.accelerator
+    return registerShortcut(acc)
+  })
+
+  ipcMain.handle('shortcut:clear', async () => clearShortcut())
+
+  ipcMain.handle('shortcut:test', async (_e, payload) => {
+    const acc = typeof payload === 'string' ? payload : payload && payload.accelerator
+    return testShortcutNow(acc)
+  })
+
+  ipcMain.handle('provider:test', async (_e, payload) => {
+    try {
+      const idx = payload && typeof payload.providerIndex === 'number'
+      const out = idx != null
+        ? await translateWithProvider(idx, 'Hello, world!', 'zh-CN')
+        : await translate('Hello, world!', 'zh-CN')
+      return { ok: true, message: `连接成功，示例译文：${out}` }
+    } catch (err) {
+      return { ok: false, message: (err && err.message) || String(err) }
+    }
+  })
+
+  ipcMain.handle('models:list', async (_e, payload) => {
+    const p = payload || {}
+    const t = loadConfig().translation
+    const base = String(p.baseURL || t.baseURL || '').replace(/\/+$/, '')
+
+    let key =
+      typeof p.apiKey === 'string' && p.apiKey.length
+        ? p.apiKey
+        : typeof p.providerIndex === 'number'
+          ? decryptProviderKey((t.providers || [])[p.providerIndex])
+          : decryptProviderKey(getActiveProviderObject())
+    if (!key) return { ok: false, error: '尚未配置 API Key' }
+    if (!base) return { ok: false, error: '未配置接口地址（baseURL）' }
+
+    // 该接口自己的代理（未指定时用全局网络配置）
+    const net = p.network || loadConfig().network
+    const id =
+      typeof p.providerIndex === 'number' && t.providers && t.providers[p.providerIndex]
+        ? t.providers[p.providerIndex].id
+        : 'default'
+    try {
+      const ses = await applyProxy(net, id)
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 15000)
+      let res
+      try {
+        res = await ses.fetch(`${base}/models`, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${key}` },
+          signal: controller.signal
+        })
+      } finally {
+        clearTimeout(timer)
+      }
+
+      if (!res.ok) {
+        let detail = ''
+        try {
+          const j = await res.json()
+          detail = (j && j.error && j.error.message) || JSON.stringify(j)
+        } catch {
+          try {
+            detail = await res.text()
+          } catch {
+            /* ignore */
+          }
+        }
+        if (res.status === 401) return { ok: false, error: 'API Key 无效或未授权（401）' }
+        return { ok: false, error: `获取模型失败：${res.status}${detail ? ' ' + detail : ''}` }
+      }
+
+      const data = await res.json()
+      const models = normalizeModels(data)
+      return { ok: true, models }
+    } catch (err) {
+      const reason =
+        err && err.name === 'AbortError' ? '请求超时（15 秒）' : (err && err.message) || String(err)
+      return { ok: false, error: `获取模型失败：${reason}` }
+    }
+  })
+
+  ipcMain.handle('proxy:test', async (_e, network) => {
+    const started = Date.now()
+    try {
+      const ses = await applyProxy(network)
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 10000)
+      let res
+      try {
+        res = await ses.fetch('https://www.gstatic.com/generate_204', {
+          method: 'GET',
+          signal: controller.signal
+        })
+      } finally {
+        clearTimeout(timer)
+      }
+      const ms = Date.now() - started
+      if (res && (res.status === 204 || res.ok)) {
+        return { ok: true, message: `代理可用（${ms}ms）`, ms }
+      }
+      return { ok: false, message: `代理已连通但返回异常状态 ${res && res.status}`, ms }
+    } catch (err) {
+      const ms = Date.now() - started
+      const reason = err && err.name === 'AbortError' ? '超时（10 秒），代理可能不通' : (err && err.message) || String(err)
+      return { ok: false, message: `代理测试失败：${reason}`, ms }
+    }
+  })
+
+  ipcMain.handle('translate:run', async (_e, payload) => {
+    try {
+      const text = payload && payload.text
+      if (!text || !String(text).trim()) throw new Error('没有可翻译的文本')
+      const translation = await translate(String(text), payload.targetLang)
+      return { ok: true, translation }
+    } catch (err) {
+      return { ok: false, error: (err && err.message) || String(err) }
+    }
+  })
+
+  ipcMain.handle('translate:getInit', () => getTranslateInit())
+
+  ipcMain.handle('translate:close', () => {
+    closeTranslateWindow()
+    return { ok: true }
+  })
+
+  ipcMain.handle('translate:openWithText', (_e, payload) => {
+    const t = loadConfig().translation
+    showTranslateWindow({
+      text: (payload && payload.text) || '',
+      targetLang: t.targetLang,
+      mode: t.triggerMode
+    })
+    return { ok: true }
+  })
+
+  ipcMain.handle('clipboard:write', (_e, text) => {
+    clipboard.writeText(String(text || ''))
+    return { ok: true }
+  })
+
+  ipcMain.handle('app:info', () => getAppInfo())
+
+  ipcMain.handle('app:openSettings', () => {
+    focusMainWindow(true)
+    return { ok: true }
+  })
+}
+
+const isTranslateInvoke = process.argv.includes('--translate')
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', (_e, argv) => {
+    if (argv.includes('--translate')) triggerFromSelectionNow()
+    else focusMainWindow(false)
+  })
+
+  app.whenReady().then(async () => {
+    registerIpc()
+    createWindow()
+    refreshShortcutStatus().catch(() => {})
+    // 启动时为每个已配置接口应用其代理
+    try {
+      const pub = getPublicSettings()
+      for (const prov of pub.providers) {
+        await applyProxy(
+          {
+            proxyMode: prov.proxyMode,
+            proxyProtocol: prov.proxyProtocol,
+            proxyHost: prov.proxyHost,
+            proxyPort: prov.proxyPort,
+            proxyBypass: prov.proxyBypass
+          },
+          prov.id
+        )
+      }
+    } catch (err) {
+      console.error('[proxy] 启动时应用代理失败:', err)
+    }
+    if (isTranslateInvoke) {
+      setTimeout(() => triggerFromSelectionNow(), 700)
+    }
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+}
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})

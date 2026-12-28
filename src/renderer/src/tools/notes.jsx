@@ -1,0 +1,46 @@
+import { useEffect, useState } from 'react'
+
+const STORAGE_KEY = 'thinkerkit.notes'
+
+export const meta = {
+  id: 'notes',
+  name: '便签',
+  icon: '📝',
+  description: '随手记，内容自动保存在本机',
+  order: 10
+}
+
+export default function NotesTool() {
+  const [text, setText] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEY) || ''
+    } catch {
+      return ''
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, text)
+    } catch (error) {
+      console.error('[notes] 保存失败:', error)
+    }
+  }, [text])
+
+  return (
+    <section className="panel tool">
+      <header className="tool-head">
+        <h2>📝 便签</h2>
+        <span className="muted">{text.length} 字</span>
+      </header>
+      <p className="muted">内容会自动保存在本机（localStorage），关闭应用再打开仍在。</p>
+      <textarea
+        className="notes-area"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="在这里写点什么…"
+        spellCheck={false}
+      />
+    </section>
+  )
+}

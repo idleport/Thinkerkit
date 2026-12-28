@@ -1,0 +1,158 @@
+import { Component, useEffect, useMemo, useState } from 'react'
+import { toolList } from './tools/registry'
+
+const THEME_KEY = 'thinkerkit.theme'
+
+// 单个工具组件崩溃时兜底，避免整个应用白屏
+class ToolErrorBoundary extends Component {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+  componentDidCatch(error, info) {
+    console.error('[tool] 工具渲染出错:', error, info)
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="panel error-panel">
+          <h2>这个工具出错了</h2>
+          <p className="muted">错误信息：{String(this.state.error?.message || this.state.error)}</p>
+          <p className="muted">其他工具仍可正常使用，切换即可。</p>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
+function Home({ tools, onOpen }) {
+  return (
+    <div className="panel home">
+      <h1>欢迎使用 Thinkerkit</h1>
+      <p className="muted">
+        这里会收纳你的常用工具。从左侧选择一个开始，或点下面的卡片。
+      </p>
+      {tools.length === 0 ? (
+        <p className="muted">
+          还没有任何工具。往 <code>src/renderer/src/tools/</code> 里丢一个 <code>.jsx</code>{' '}
+          文件即可自动出现。
+        </p>
+      ) : (
+        <div className="cards">
+          {tools.map((t) => (
+            <button key={t.id} className="card" onClick={() => onOpen(t.id)}>
+              <span className="card-icon">{t.icon || '🧰'}</span>
+              <span className="card-title">{t.name}</span>
+              {t.description ? <span className="card-desc">{t.description}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function App() {
+  const [activeId, setActiveId] = useState('home')
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem(THEME_KEY)
+      if (saved === 'light' || saved === 'dark') return saved
+    } catch {
+      /* ignore */
+    }
+    return 'light'
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      /* ignore */
+    }
+  }, [theme])
+
+  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'))
+
+  // 弹窗里点「设置」→ 切到设置工具
+  useEffect(() => {
+    const off = window.api?.onOpenSettings ? window.api.onOpenSettings(() => setActiveId('settings')) : null
+    return () => {
+      if (typeof off === 'function') off()
+    }
+  }, [])
+
+  // 应用内快捷键：窗口聚焦时按 Ctrl/Cmd+Alt+T，若有选中文字则打开翻译弹窗
+  useEffect(() => {
+    function onKey(e) {
+      const mod = (e.ctrlKey || e.metaKey) && e.altKey
+      if (mod && (e.key === 't' || e.key === 'T')) {
+        const sel = window.getSelection ? String(window.getSelection()) : ''
+        if (sel && sel.trim()) {
+          e.preventDefault()
+          window.api?.openTranslateWithText?.(sel.trim())
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const active = useMemo(
+    () => toolList.find((t) => t.id === activeId) || null,
+    [activeId]
+  )
+  const ActiveComponent = active?.Component
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">◆</span>
+          <span>Thinkerkit</span>
+        </div>
+        <nav className="nav">
+          <button
+            className={'nav-item' + (activeId === 'home' ? ' active' : '')}
+            onClick={() => setActiveId('home')}
+          >
+            <span className="nav-icon">🏠</span>
+            <span>首页</span>
+          </button>
+          {toolList.map((t) => (
+            <button
+              key={t.id}
+              className={'nav-item' + (activeId === t.id ? ' active' : '')}
+              onClick={() => setActiveId(t.id)}
+              title={t.description || t.name}
+            >
+              <span className="nav-icon">{t.icon || '🧰'}</span>
+              <span>{t.name}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-foot">
+          <span>{window.api?.versions?.electron ? `Electron ${window.api.versions.electron}` : 'Thinkerkit'}</span>
+          <button
+            className="theme-toggle"
+            onClick={toggleTheme}
+            title="切换亮色 / 暗色"
+          >
+            {theme === 'light' ? '🌙 暗色' : '☀️ 亮色'}
+          </button>
+        </div>
+      </aside>
+
+      <main className="content">
+        <ToolErrorBoundary key={activeId}>
+          {ActiveComponent ? <ActiveComponent /> : <Home tools={toolList} onOpen={setActiveId} />}
+        </ToolErrorBoundary>
+      </main>
+    </div>
+  )
+}

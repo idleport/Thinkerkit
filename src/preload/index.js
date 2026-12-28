@@ -1,0 +1,57 @@
+import { contextBridge, ipcRenderer } from 'electron'
+
+function subscribe(channel, cb) {
+  const handler = (_event, payload) => cb(payload)
+  ipcRenderer.on(channel, handler)
+  return () => ipcRenderer.removeListener(channel, handler)
+}
+
+const api = {
+  versions: {
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node
+  },
+
+  // 翻译
+  translate: (text, targetLang) => ipcRenderer.invoke('translate:run', { text, targetLang }),
+
+  // 设置
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings:save', patch),
+  testProvider: (payload) => ipcRenderer.invoke('provider:test', payload),
+  testProxy: (network) => ipcRenderer.invoke('proxy:test', network),
+  listModels: (payload) => ipcRenderer.invoke('models:list', payload),
+
+  // 快捷键注册 / 清除 / 测试
+  getShortcut: () => ipcRenderer.invoke('shortcut:get'),
+  registerShortcut: (accelerator) => ipcRenderer.invoke('shortcut:register', { accelerator }),
+  clearShortcut: () => ipcRenderer.invoke('shortcut:clear'),
+  testShortcut: (accelerator) => ipcRenderer.invoke('shortcut:test', { accelerator }),
+
+  // 弹窗 / 应用内触发
+  openTranslateWithText: (text) => ipcRenderer.invoke('translate:openWithText', { text }),
+  getTranslateInit: () => ipcRenderer.invoke('translate:getInit'),
+  closeTranslateWindow: () => ipcRenderer.invoke('translate:close'),
+
+  // 其它
+  copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+  getAppInfo: () => ipcRenderer.invoke('app:info'),
+  openSettings: () => ipcRenderer.invoke('app:openSettings'),
+
+  // 事件订阅
+  onShortcutStatus: (cb) => subscribe('shortcut:status', cb),
+  onShortcutCaptured: (cb) => subscribe('shortcut:captured', cb),
+  onOpenSettings: (cb) => subscribe('app:openSettings', cb),
+  onTranslateInit: (cb) => subscribe('translate:init', cb)
+}
+
+if (process.contextIsolated) {
+  try {
+    contextBridge.exposeInMainWorld('api', api)
+  } catch (error) {
+    console.error('[preload] exposeInMainWorld 失败:', error)
+  }
+} else {
+  window.api = api
+}
