@@ -325,3 +325,86 @@ export async function triggerKdeShortcutNow() {
     return { ok: false, message: '测试触发失败：' + ((err && err.message) || String(err)) }
   }
 }
+
+// ---------- 通用 KDE 命令快捷键绑定（供截图等第二组快捷键复用，不影响上方翻译专用函数） ----------
+function argsFor(target) {
+  return `['${target.id}', '${SHORTCUT_UNIQUE}', '${CONTEXT}', '${target.name}']`
+}
+
+function desktopPathFor(id) {
+  return join(os.homedir(), '.local', 'share', 'applications', id)
+}
+
+async function writeBindingDesktop(target, command) {
+  const content = [
+    '[Desktop Entry]',
+    `Exec=${command}`,
+    `Name=${target.name}`,
+    'NoDisplay=true',
+    'StartupNotify=false',
+    'Type=Application',
+    'X-KDE-GlobalAccel-CommandShortcut=true',
+    ''
+  ].join('\n')
+  await writeFile(desktopPathFor(target.id), content, { mode: 0o644 })
+}
+
+export async function getKdeBindingStatus(target) {
+  const entries = await listDesktopShortcutEntries()
+  const ours = entries.find((e) => e.id === target.id)
+  const related = entries.filter((e) => e.exec.includes(target.flag) || e.id === target.id)
+  const best = ours || related[0] || null
+  if (best) return { ok: true, accelerator: best.accelerator, backend: 'kde', reason: '' }
+  return { ok: false, accelerator: '', backend: 'kde', reason: '未注册全局快捷键' }
+}
+
+export async function registerKdeBinding(target, accelerator, command) {
+  const acc = String(accelerator || '').trim()
+  const qtKey = acceleratorToQtKey(acc)
+  if (!acc || !qtKey) {
+    return { ok: false, accelerator: acc, backend: 'kde', reason: '快捷键需包含至少一个修饰键（Ctrl / Alt / Shift / Super）再加一个主键（如 CommandOrControl+Shift+A）' }
+  }
+  try {
+    await writeBindingDesktop(target, command)
+    runNoopBuildCache()
+    if (!(await componentExists(target.id))) {
+      await gdbus(['--object-path', '/kglobalaccel', '--method', 'org.kde.KGlobalAccel.doRegister', argsFor(target)])
+      await new Promise((r) => setTimeout(r, 300))
+    }
+    const out = await gdbus([
+      '--object-path',
+      '/kglobalaccel',
+      '--method',
+      'org.kde.KGlobalAccel.setShortcut',
+      argsFor(target),
+      `[${qtKey}]`,
+      '6'
+    ])
+    const bound = parseKeyArray(out)
+    if (bound.length && bound[0] === qtKey) {
+      return { ok: true, accelerator: acc, backend: 'kde', reason: '' }
+    }
+    return { ok: false, accelerator: acc, backend: 'kde', reason: '该组合键可能已被其它快捷键占用或注册未生效，请换一个组合键' }
+  } catch (err) {
+    return { ok: false, accelerator: acc, backend: 'kde', reason: '写入 KDE 全局快捷键失败：' + ((err && err.message) || String(err)) }
+  }
+}
+
+export async function clearKdeBinding(target) {
+  const entries = await listDesktopShortcutEntries()
+  const ids = new Set([target.id])
+  for (const e of entries) {
+    if (e.exec.includes(target.flag)) ids.add(e.id)
+  }
+  for (const id of ids) {
+    const act = `['${id}', '${SHORTCUT_UNIQUE}', '${CONTEXT}', '${target.name}']`
+    await gdbus(['--object-path', '/kglobalaccel', '--method', 'org.kde.KGlobalAccel.setShortcut', act, '[]', '0']).catch(() => {})
+    await gdbus(['--object-path', '/kglobalaccel', '--method', 'org.kde.KGlobalAccel.unRegister', act]).catch(() => {})
+    if (id === target.id) {
+      await gdbus(['--object-path', componentObjectPath(id), '--method', 'org.kde.kglobalaccel.Component.cleanUp']).catch(() => {})
+    }
+  }
+  await rm(desktopPathFor(target.id), { force: true }).catch(() => {})
+  runNoopBuildCache()
+  return { ok: false, accelerator: '', backend: 'kde', reason: '已清除快捷键' }
+}

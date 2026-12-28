@@ -38,6 +38,10 @@ const api = {
   copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
   getAppInfo: () => ipcRenderer.invoke('app:info'),
   openSettings: () => ipcRenderer.invoke('app:openSettings'),
+  getScreenshotShortcut: () => ipcRenderer.invoke('screenshot:info'),
+  registerScreenshotShortcut: (acc) => ipcRenderer.invoke('screenshot:register', acc),
+  clearScreenshotShortcut: () => ipcRenderer.invoke('screenshot:clear'),
+  captureScreenshotNow: () => ipcRenderer.invoke('screenshot:captureNow'),
 
   // 事件订阅
   onShortcutStatus: (cb) => subscribe('shortcut:status', cb),

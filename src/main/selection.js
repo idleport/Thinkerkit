@@ -32,7 +32,10 @@ export async function readSelectedText(maxChars = 4000) {
 
   if (!text) {
     try {
-      text = clipboard.readText('selection')
+      const r = clipboard.selection && clipboard.selection.readText
+        ? await clipboard.selection.readText()
+        : await clipboard.readText('selection')
+      text = typeof r === 'string' ? r : ''
     } catch {
       /* ignore */
     }
@@ -40,7 +43,8 @@ export async function readSelectedText(maxChars = 4000) {
 
   if (!text) {
     try {
-      text = clipboard.readText()
+      const r = await clipboard.readText()
+      text = typeof r === 'string' ? r : ''
     } catch {
       /* ignore */
     }

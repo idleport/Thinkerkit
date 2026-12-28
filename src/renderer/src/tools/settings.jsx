@@ -99,6 +99,10 @@ export default function SettingsTool() {
   const [shortcutMsg, setShortcutMsg] = useState('')
   // 待添加的接口类型（所有 hook 必须放在下方 if (!s) 提前 return 之前）
   const [addKind, setAddKind] = useState('openai')
+  // 截图快捷键
+  const [shotAcc, setShotAcc] = useState('')
+  const [shotStatus, setShotStatus] = useState({ ok: false, msg: '' })
+  const [shotBusy, setShotBusy] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -111,6 +115,18 @@ export default function SettingsTool() {
     return () => {
       alive = false
     }
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    if (window.api?.getScreenshotShortcut) {
+      window.api.getScreenshotShortcut().then((info) => {
+        if (!alive || !info) return
+        setShotAcc(info.ok ? info.accelerator : info.savedShortcut || '')
+        setShotStatus({ ok: Boolean(info.ok), msg: info.ok ? '截图快捷键已生效' : '' })
+      }).catch(() => {})
+    }
+    return () => { alive = false }
   }, [])
 
   if (!s) {
@@ -368,6 +384,49 @@ export default function SettingsTool() {
     }
   }
 
+  function onShotKeyDown(e) {
+    e.preventDefault()
+    if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      setShotAcc('')
+      return
+    }
+    const acc = eventToAccelerator(e)
+    if (acc) setShotAcc(acc)
+  }
+
+  async function registerShot() {
+    try {
+      const r = await window.api.registerScreenshotShortcut(shotAcc)
+      if (r.ok && r.accelerator) setShotAcc(r.accelerator)
+      setShotStatus({ ok: Boolean(r.ok), msg: r.message || r.reason || '' })
+    } catch (err) {
+      setShotStatus({ ok: false, msg: '注册失败：' + ((err && err.message) || err) })
+    }
+  }
+
+  async function clearShot() {
+    try {
+      const r = await window.api.clearScreenshotShortcut()
+      setShotAcc('')
+      setShotStatus({ ok: false, msg: r.message || '已清除截图快捷键' })
+    } catch (err) {
+      setShotStatus({ ok: false, msg: '清除失败：' + ((err && err.message) || err) })
+    }
+  }
+
+  async function captureShotNow() {
+    setShotBusy(true)
+    setShotStatus((prev) => ({ ...prev, msg: '请拖动鼠标框选区域，按 Esc 取消…' }))
+    try {
+      const r = await window.api.captureScreenshotNow()
+      setShotStatus((prev) => ({ ok: prev.ok, msg: r.message || '' }))
+    } catch (err) {
+      setShotStatus((prev) => ({ ok: prev.ok, msg: '截图失败：' + ((err && err.message) || err) }))
+    } finally {
+      setShotBusy(false)
+    }
+  }
+
   const status = s.shortcutStatus || {}
   const info = s.info || {}
 
@@ -382,6 +441,7 @@ export default function SettingsTool() {
         {[
           { id: 'providers', label: '接口配置' },
           { id: 'shortcut', label: '快捷键' },
+          { id: 'screenshot', label: '截图' },
           { id: 'translate', label: '翻译与提示词' },
           { id: 'proxy', label: '网络代理' },
           { id: 'ui', label: '界面外观' }
@@ -769,6 +829,39 @@ export default function SettingsTool() {
             max="1200"
           />
           <div className="wide hint">改完点最底部「保存设置」生效，单位是像素。</div>
+        </div>
+      </div>
+      ) : null}
+
+      {tab === 'screenshot' ? (
+      <div>
+        <p className="muted">点「立即截图」马上框选一次；也可以注册全局快捷键，在任意界面按下快捷键后直接拖选区域。截图会自动复制到剪贴板并保存到图片目录下的 Thinkerkit 文件夹。</p>
+        <div className="form">
+          <label>截图快捷键</label>
+          <div className="shortcut-row">
+            <input
+              type="text"
+              value={shotAcc}
+              onChange={(e) => setShotAcc(e.target.value)}
+              onKeyDown={onShotKeyDown}
+              placeholder="点这里，然后直接按组合键（如 Ctrl+Alt+A）"
+            />
+            <button className="btn primary" onClick={registerShot}>
+              注册
+            </button>
+            <button className="btn danger" disabled={!shotAcc} onClick={clearShot}>
+              清除
+            </button>
+          </div>
+          <label>手动触发</label>
+          <div>
+            <button className="btn primary" disabled={shotBusy} onClick={captureShotNow}>
+              {shotBusy ? '框选中…' : '立即截图'}
+            </button>
+          </div>
+          {shotStatus.msg ? (
+            <div className={`wide ${shotStatus.ok ? 'status-ok' : 'hint'}`}>{shotStatus.msg}</div>
+          ) : null}
         </div>
       </div>
       ) : null}

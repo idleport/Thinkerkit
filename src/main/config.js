@@ -58,6 +58,9 @@ const DEFAULTS = {
     useSystemTitleBar: true,
     closeToTray: false,
     showOnStartup: true
+  },
+  screenshot: {
+    shortcut: ''
   }
 }
 
@@ -181,7 +184,8 @@ export function getPublicSettings() {
       useSystemTitleBar: !cfg.ui || cfg.ui.useSystemTitleBar !== false,
       closeToTray: Boolean(cfg.ui && cfg.ui.closeToTray),
       showOnStartup: !cfg.ui || cfg.ui.showOnStartup !== false
-    }
+    },
+    screenshotShortcut: (cfg.screenshot && cfg.screenshot.shortcut) || ''
   }
 }
 

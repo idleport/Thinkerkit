@@ -21,6 +21,7 @@ import {
 } from './shortcut'
 import { isKdeDesktop } from './kdeShortcut.js'
 import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray.js'
+import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut } from './screenshot.js'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore.mjs'
 
@@ -396,9 +397,26 @@ function registerIpc() {
     return { ok: true }
   })
 
-  ipcMain.handle('clipboard:write', (_e, text) => {
-    clipboard.writeText(String(text || ''))
+  ipcMain.handle('clipboard:write', async (_e, text) => {
+    await clipboard.writeText(String(text || ''))
     return { ok: true }
+  })
+
+  ipcMain.handle('screenshot:info', async () => {
+    return { ...(await getScreenshotShortcutInfo()), savedShortcut: loadConfig().screenshot?.shortcut || '' }
+  })
+  ipcMain.handle('screenshot:register', async (_e, acc) => registerScreenshotShortcut(acc))
+  ipcMain.handle('screenshot:clear', async () => clearScreenshotShortcut())
+  ipcMain.handle('screenshot:captureNow', async () => {
+    const w = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
+    const wasVisible = Boolean(w && w.isVisible())
+    if (wasVisible) w.hide()
+    try {
+      await new Promise((r) => setTimeout(r, 250))
+      return await runRegionScreenshot()
+    } finally {
+      if (wasVisible && w && !w.isDestroyed()) w.show()
+    }
   })
 
   ipcMain.handle('app:info', () => getAppInfo())
@@ -410,13 +428,15 @@ function registerIpc() {
 }
 
 const isTranslateInvoke = process.argv.includes('--translate')
+const isScreenshotInvoke = process.argv.includes('--screenshot')
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
   app.on('second-instance', (_e, argv) => {
-    if (argv.includes('--translate')) triggerFromSelectionNow()
+    if (argv.includes('--screenshot')) runRegionScreenshot()
+    else if (argv.includes('--translate')) triggerFromSelectionNow()
     else focusMainWindow(false)
   })
 
@@ -449,6 +469,10 @@ if (!gotLock) {
     }
     if (isTranslateInvoke) {
       setTimeout(() => triggerFromSelectionNow(), 700)
+    }
+    restoreScreenshotShortcut()
+    if (isScreenshotInvoke) {
+      setTimeout(() => runRegionScreenshot(), 700)
     }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
