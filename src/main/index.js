@@ -21,7 +21,8 @@ import {
 } from './shortcut'
 import { isKdeDesktop } from './kdeShortcut.js'
 import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray.js'
-import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut } from './screenshot.js'
+import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut, getPinFileByWebContentsId } from './screenshot.js'
+import { registerOcrIpc } from './ocr.js'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore.mjs'
 
@@ -417,6 +418,11 @@ function registerIpc() {
     } finally {
       if (wasVisible && w && !w.isDestroyed()) w.show()
     }
+  })
+
+  registerOcrIpc({
+    getPinFile: getPinFileByWebContentsId,
+    writeClipboard: async (text) => clipboard.writeText(String(text || ''))
   })
 
   ipcMain.handle('app:info', () => getAppInfo())

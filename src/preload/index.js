@@ -36,6 +36,10 @@ const api = {
 
   // 其它
   copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+  recognizePinText: () => ipcRenderer.invoke('ocr:recognizePin'),
+  translatePinText: (knownText) => ipcRenderer.invoke('ocr:translatePin', knownText),
+  exportPinImage: (mode, dataUrl) => ipcRenderer.invoke('pin:exportImage', mode, dataUrl),
+  getPinCursorPos: () => ipcRenderer.invoke('pin:cursorPos'),
   getAppInfo: () => ipcRenderer.invoke('app:info'),
   openSettings: () => ipcRenderer.invoke('app:openSettings'),
   getScreenshotShortcut: () => ipcRenderer.invoke('screenshot:info'),
