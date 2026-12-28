@@ -18,7 +18,21 @@ export async function translate(text, targetLang) {
   }, text, targetLang || t.targetLang)
 }
 
-/** 按指定 provider 索引翻译（设置页「用该接口测试」时用；MyMemory 免 Key） */
+export async function translateWithConfig(prov, text, targetLang) {
+  const kind = normalizeKind(prov.kind)
+  return translateWithFetch(getSessionFetch(prov.id || 'default'), {
+    id: prov.id || 'default',
+    kind,
+    email: prov.email || '',
+    baseURL: prov.baseURL,
+    model: prov.model,
+    apiKey: prov.apiKey || '',
+    targetLang: targetLang || 'zh-CN',
+    stylePrompt: kind === 'openai' ? prov.stylePrompt : ''
+  }, text, targetLang || 'zh-CN')
+}
+
+/** 按指定 provider 索引翻译（兼容旧调用；测试推荐走 translateWithConfig 直接传表单参数） */
 export async function translateWithProvider(index, text, targetLang) {
   const t = loadConfig().translation
   const list = t.providers || []

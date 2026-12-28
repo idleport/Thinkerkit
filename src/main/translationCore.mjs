@@ -145,14 +145,14 @@ export function buildTranslationRequest(cfg, text, targetLang) {
     const base = String(cfg.baseURL || '').replace(/\/+$/, '')
     if (!base) throw new Error('未配置接口地址（baseURL）')
     if (!cfg.model) throw new Error('未配置模型（model）')
-    if (!cfg.apiKey) throw new Error('尚未配置 API Key，请到「设置」里填写')
+    const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(base)
+    if (!cfg.apiKey && !isLocal) throw new Error('尚未配置 API Key，请到「设置」里填写')
+    const headers = { 'Content-Type': 'application/json' }
+    if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`
     return {
       url: `${base}/chat/completions`,
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cfg.apiKey}`
-      },
+      headers,
       body: JSON.stringify({
         model: cfg.model,
         messages: buildMessages(text, lang, cfg.stylePrompt),

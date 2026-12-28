@@ -9,7 +9,7 @@ import {
   decryptProviderKey,
   encryptProviderKey
 } from './config'
-import { translate, translateWithProvider } from './translator'
+import { translate, translateWithProvider, translateWithConfig } from './translator'
 import { showTranslateWindow, getTranslateInit, closeTranslateWindow, applyTranslateWindowSize } from './translateWindow'
 import {
   registerGlobalShortcut,
@@ -20,9 +20,11 @@ import {
   triggerFromSelectionNow
 } from './shortcut'
 import { isKdeDesktop } from './kdeShortcut.js'
-import { ensureTray, destroyTray, disposeTrayOnQuit } from './tray.js'
+import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray.js'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore.mjs'
+
+if (process.platform === 'linux') app.setDesktopName('thinkerkit.desktop')
 
 let mainWindow = null
 let isQuitting = false
@@ -86,6 +88,7 @@ function createWindow(openSettingsOnLoad = false) {
     minWidth: 760,
     minHeight: 520,
     frame: useSystemFrame,
+    icon: getAppIcon(),
     backgroundColor: '#f5f7fa',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -241,10 +244,36 @@ function registerIpc() {
 
   ipcMain.handle('provider:test', async (_e, payload) => {
     try {
-      const idx = payload && typeof payload.providerIndex === 'number'
-      const out = idx != null
-        ? await translateWithProvider(idx, 'Hello, world!', 'zh-CN')
-        : await translate('Hello, world!', 'zh-CN')
+      const rawProv = payload && payload.provider && typeof payload.provider === 'object' ? payload.provider : null
+      let out
+      if (rawProv) {
+        const t = loadConfig().translation
+        const stored = (t.providers || []).find((item) => item.id === rawProv.id)
+        const apiKey = typeof rawProv.apiKey === 'string' && rawProv.apiKey.length
+          ? rawProv.apiKey
+          : (stored ? decryptProviderKey(stored) : '')
+        await applyProxy({
+          proxyMode: rawProv.proxyMode || 'direct',
+          proxyProtocol: rawProv.proxyProtocol || 'http',
+          proxyHost: rawProv.proxyHost || '127.0.0.1',
+          proxyPort: rawProv.proxyPort || '17000',
+          proxyBypass: rawProv.proxyBypass || ''
+        }, rawProv.id || 'default')
+        out = await translateWithConfig({
+          id: rawProv.id,
+          kind: rawProv.kind,
+          email: rawProv.email,
+          baseURL: rawProv.baseURL,
+          model: rawProv.model,
+          apiKey,
+          stylePrompt: t.stylePrompt
+        }, 'Hello, world!', t.targetLang || 'zh-CN')
+      } else {
+        const idx = payload && typeof payload.providerIndex === 'number'
+        out = idx != null
+          ? await translateWithProvider(idx, 'Hello, world!', 'zh-CN')
+          : await translate('Hello, world!', 'zh-CN')
+      }
       return { ok: true, message: `连接成功，示例译文：${out}` }
     } catch (err) {
       return { ok: false, message: (err && err.message) || String(err) }

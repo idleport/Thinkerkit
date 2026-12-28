@@ -1,6 +1,7 @@
 import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import { loadConfig } from './config'
+import { getAppIcon } from './tray.js'
 
 let win = null
 let pending = null
@@ -60,6 +61,7 @@ export function showTranslateWindow(payload) {
     skipTaskbar: true,
     show: false,
     backgroundColor: '#ffffff',
+    icon: getAppIcon(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

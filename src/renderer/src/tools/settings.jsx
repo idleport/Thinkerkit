@@ -228,11 +228,32 @@ export default function SettingsTool() {
     }
   }
 
+  function buildProviderTestPayload(p) {
+    if (!p) return null
+    return {
+      provider: {
+        id: p.id,
+        kind: p.kind || 'openai',
+        name: p.name,
+        baseURL: p.baseURL,
+        model: p.model,
+        email: p.email || '',
+        proxyMode: p.proxyMode,
+        proxyProtocol: p.proxyProtocol,
+        proxyHost: p.proxyHost,
+        proxyPort: p.proxyPort,
+        proxyBypass: p.proxyBypass,
+        apiKey: pKeys[p.id] !== undefined ? pKeys[p.id] : undefined
+      }
+    }
+  }
+
   async function test() {
     setTesting(true)
     setMsg('')
     try {
-      const r = await window.api.testProvider({ providerIndex: curIdx })
+      const payload = buildProviderTestPayload(providers[curIdx]) || { providerIndex: curIdx }
+      const r = await window.api.testProvider(payload)
       setMsg(r.message)
     } catch (err) {
       setMsg('测试失败：' + ((err && err.message) || err))
@@ -242,12 +263,13 @@ export default function SettingsTool() {
   }
 
   async function testProviderAt(idx) {
-    setTestMsgs((prev) => ({ ...prev, [idx]: '测试中…' }))
+    setTestMsgs((prev) => ({ ...prev, [idx]: { ok: null, text: '测试中…' } }))
     try {
-      const r = await window.api.testProvider({ providerIndex: idx })
-      setTestMsgs((prev) => ({ ...prev, [idx]: r.message }))
+      const payload = buildProviderTestPayload(providers[idx]) || { providerIndex: idx }
+      const r = await window.api.testProvider(payload)
+      setTestMsgs((prev) => ({ ...prev, [idx]: { ok: Boolean(r.ok), text: r.message } }))
     } catch (err) {
-      setTestMsgs((prev) => ({ ...prev, [idx]: '失败：' + ((err && err.message) || err) }))
+      setTestMsgs((prev) => ({ ...prev, [idx]: { ok: false, text: '失败：' + ((err && err.message) || err) } }))
     }
   }
 
@@ -651,7 +673,11 @@ export default function SettingsTool() {
                 </>
               ) : null}
 
-              {testMsgs[idx] ? <div className="wide status-bad">{testMsgs[idx]}</div> : null}
+              {testMsgs[idx] ? (
+                <div className={testMsgs[idx].ok === null ? 'wide hint' : testMsgs[idx].ok ? 'wide status-ok' : 'wide status-bad'}>
+                  {testMsgs[idx].text}
+                </div>
+              ) : null}
             </div>
           </div>
         ))}
