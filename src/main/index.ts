@@ -26,6 +26,7 @@ import { isKdeDesktop } from './kdeShortcut'
 import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray'
 import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut, getPinFileByWebContentsId } from './screenshot'
 import { registerOcrIpc } from './ocr'
+import { migrateLegacyScreenshots } from './migrateLegacy'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore'
 
@@ -429,8 +430,8 @@ function registerIpc() {
     writeClipboard: async (text) => clipboard.writeText(String(text || ''))
   })
 
-  // XDG 便签（~/.local/share/Thinkerkit/notes.md）
-  const notesPath = () => join(xdgDataDir(), 'notes.md')
+  // XDG 便签（~/.local/share/thinkerkit/notes/notes.md）
+  const notesPath = () => join(xdgDataDir(), 'notes', 'notes.md')
   ipcMain.handle('notes:get', () => {
     try {
       const f = notesPath()
@@ -442,7 +443,7 @@ function registerIpc() {
   })
   ipcMain.handle('notes:save', async (_e, text) => {
     try {
-      mkdirSync(xdgDataDir(), { recursive: true })
+      mkdirSync(join(xdgDataDir(), 'notes'), { recursive: true })
       writeFileSync(notesPath(), String(text || ''), 'utf8')
       return { ok: true }
     } catch (err) {
@@ -516,6 +517,8 @@ if (!gotLock) {
       app.quit()
       return
     }
+    // 旧数据归位：旧截图 → screenshots/，根目录 notes.md → notes/notes.md
+    migrateLegacyScreenshots()
     // 启动时为每个已配置接口应用其代理
     try {
       const pub = getPublicSettings()

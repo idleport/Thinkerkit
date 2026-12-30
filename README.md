@@ -45,12 +45,21 @@ npm run dev
 - **划词翻译**：使用划词翻译全局快捷键触发，识别屏幕文字并弹出翻译浮窗。
 - **区域截图**：使用区域截图快捷键，框选后自动弹出置顶贴图；贴图底部工具栏可识别文字、翻译、标注、缩放、复制或保存。
 - **贴图交互**：左键在图上拖动平移视野，滚轮以光标为中心缩放；点「识别文字」进入选字态，按 `Esc` 或点「原文」退回浏览态；用 `Alt` + 左键拖动可移动整个贴图窗口位置。
-- **快捷键与配置**：可在应用内设置页中配置快捷键与各项参数，配置存放于 `~/.config/thinkerkit/thinkerkit.config.json`。
+- **快捷键与配置**：可在应用内设置页中配置快捷键与各项参数。
+
+## 数据存放位置（XDG）
+
+- 配置：`~/.config/thinkerkit/thinkerkit.config.json`（含加密的 API Key）
+- 手动保存的截图（贴图点「存图」）：`~/.local/share/thinkerkit/screenshots/`
+- 便签：`~/.local/share/thinkerkit/notes/notes.md`
+- 主题 / 侧栏折叠状态：`~/.local/state/thinkerkit/state.json`
+
+区域截图的临时文件只写入系统临时目录，贴图关闭后自动删除；不点「存图」不会长期落盘。
 
 ## 项目结构
 
 - `src/main/`：Electron 主进程（窗口、IPC、配置、翻译、快捷键、截图与 OCR）。
-- `src/preload/index.js`：通过 `contextBridge` 暴露白名单 API。
+- `src/preload/index.ts`：通过 `contextBridge` 暴露白名单 API。
 - `src/renderer/src/tools/`：工具页插件（计算器、便签、翻译、设置等）。
 - `docs/`：使用说明与实现交接文档。
 

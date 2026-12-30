@@ -783,6 +783,10 @@ else imgEl.addEventListener('load', function () { buildPixelCanvas(); layoutCanv
       pinFiles.delete(pinWcId)
       pinWindows.delete(pin)
       rm(htmlPath, { force: true }).catch(() => {})
+      // 临时截图随贴图关闭一起删除
+      if (file.startsWith(join(os.tmpdir(), 'thinkerkit-captures'))) {
+        rm(file, { force: true }).catch(() => {})
+      }
     })
     pin.showInactive() // 浮在最上方但不抢当前输入焦点
     return pin
@@ -794,9 +798,10 @@ export async function runRegionScreenshot() {
   if (isCapturing) return { ok: false, message: '正在框选截图中' }
   isCapturing = true
   try {
-    const dir = xdgDataDir()
+    // 截图只写临时文件用于贴图显示与 OCR，关闭贴图即删除；持久保存仅在用户点「存图」时发生
+    const dir = join(os.tmpdir(), 'thinkerkit-captures')
     mkdirSync(dir, { recursive: true })
-    const file = join(dir, `screenshot-${timestampName()}.png`)
+    const file = join(dir, `capture-${timestampName()}.png`)
     const ok = await runSpectacleRegion(file)
     if (!ok || !existsSync(file)) {
       return { ok: false, cancelled: true, message: '已取消截图' }
@@ -876,10 +881,10 @@ ipcMain.handle('pin:exportImage', async (e, mode, dataUrl) => {
     }
     if (mode === 'save') {
       const win = BrowserWindow.fromWebContents(e.sender)
-      const dir = xdgDataDir()
+      const dir = join(xdgDataDir(), 'screenshots')
       mkdirSync(dir, { recursive: true })
       const r = await dialog.showSaveDialog(win || undefined, {
-        defaultPath: join(dir, `image-${timestampName()}.png`),
+        defaultPath: join(dir, `screenshot-${timestampName()}.png`),
         filters: [{ name: 'PNG', extensions: ['png'] }]
       })
       if (r.canceled || !r.filePath) return { ok: true, cancelled: true }

@@ -1,4 +1,19 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import os from 'node:os'
+
+// 首屏渲染前同步读取已保存主题，供 HTML 内联脚本避免闪烁
+function readInitialTheme() {
+  try {
+    const p = join(os.homedir(), '.local', 'state', 'thinkerkit', 'state.json')
+    const st = JSON.parse(readFileSync(p, 'utf8'))
+    if (st && (st.theme === 'light' || st.theme === 'dark')) return st.theme
+  } catch {
+    /* 读不到就用默认 */
+  }
+  return null
+}
 
 function subscribe(channel, cb) {
   const handler = (_event, payload) => cb(payload)
@@ -7,6 +22,7 @@ function subscribe(channel, cb) {
 }
 
 const api = {
+  initialTheme: readInitialTheme(),
   versions: {
     electron: process.versions.electron,
     chrome: process.versions.chrome,

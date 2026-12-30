@@ -35,7 +35,7 @@ export default function NotesTool() {
         <h2><StickyNoteIcon /> 便签</h2>
         <span className="muted">{text.length} 字</span>
       </header>
-      <p className="muted">内容会自动保存在本机（~/.local/share/Thinkerkit/notes.md），关闭应用再打开仍在。</p>
+      <p className="muted">内容会自动保存在本机（~/.local/share/thinkerkit/notes/notes.md），关闭应用再打开仍在。</p>
       <textarea
         className="notes-area"
         value={text}

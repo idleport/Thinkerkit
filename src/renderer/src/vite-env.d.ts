@@ -4,6 +4,7 @@
 
 // preload 经 contextBridge 暴露到 window 的 API 类型
 interface ThinkerkitApi {
+  initialTheme: 'light' | 'dark' | null
   versions: { electron: string; chrome: string; node: string }
   translate: (text: string, targetLang?: string) => Promise<any>
   getSettings: () => Promise<any>

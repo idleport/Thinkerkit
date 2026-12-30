@@ -46,7 +46,7 @@ function Home({ tools, onOpen }) {
       </p>
       {tools.length === 0 ? (
         <p className="muted">
-          还没有任何工具。往 <code>src/renderer/src/tools/</code> 里丢一个 <code>.jsx</code>{' '}
+          还没有任何工具。往 <code>src/renderer/src/tools/</code> 里丢一个 <code>.tsx</code>{' '}
           文件即可自动出现。
         </p>
       ) : (
