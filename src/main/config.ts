@@ -301,3 +301,14 @@ export function saveProviders(providers, currentIndex) {
   persist()
   return cfg
 }
+
+// ---------- XDG 目录（Linux 规范：数据放 ~/.local/share，状态放 ~/.local/state）----------
+import os from 'node:os'
+
+export function xdgDataDir(): string {
+  return join(os.homedir(), '.local', 'share', 'thinkerkit')
+}
+
+export function xdgStateDir(): string {
+  return join(os.homedir(), '.local', 'state', 'thinkerkit')
+}

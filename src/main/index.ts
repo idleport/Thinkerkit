@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, clipboard } from 'electron'
 import { join } from 'node:path'
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import {
   loadConfig,
   getPublicSettings,
@@ -7,7 +8,9 @@ import {
   setApiKey,
   saveProviders,
   decryptProviderKey,
-  encryptProviderKey
+  encryptProviderKey,
+  xdgDataDir,
+  xdgStateDir
 } from './config'
 import { translate, translateWithProvider, translateWithConfig } from './translator'
 import { showTranslateWindow, getTranslateInit, closeTranslateWindow, applyTranslateWindowSize } from './translateWindow'
@@ -424,6 +427,55 @@ function registerIpc() {
   registerOcrIpc({
     getPinFile: getPinFileByWebContentsId,
     writeClipboard: async (text) => clipboard.writeText(String(text || ''))
+  })
+
+  // XDG 便签（~/.local/share/Thinkerkit/notes.md）
+  const notesPath = () => join(xdgDataDir(), 'notes.md')
+  ipcMain.handle('notes:get', () => {
+    try {
+      const f = notesPath()
+      return existsSync(f) ? readFileSync(f, 'utf8') : ''
+    } catch (err) {
+      console.error('[notes] 读取失败:', err)
+      return ''
+    }
+  })
+  ipcMain.handle('notes:save', async (_e, text) => {
+    try {
+      mkdirSync(xdgDataDir(), { recursive: true })
+      writeFileSync(notesPath(), String(text || ''), 'utf8')
+      return { ok: true }
+    } catch (err) {
+      console.error('[notes] 保存失败:', err)
+      return { ok: false, message: String(err && err.message || err) }
+    }
+  })
+
+  // XDG 状态（~/.local/state/Thinkerkit/state.json）：主题 / 侧栏折叠
+  const statePath = () => join(xdgStateDir(), 'state.json')
+  ipcMain.handle('state:get', () => {
+    try {
+      const f = statePath()
+      return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}
+    } catch (err) {
+      console.error('[state] 读取失败:', err)
+      return {}
+    }
+  })
+  ipcMain.handle('state:save', async (_e, patch) => {
+    try {
+      const f = statePath()
+      let cur = {}
+      if (existsSync(f)) {
+        try { cur = JSON.parse(readFileSync(f, 'utf8')) } catch { cur = {} }
+      }
+      mkdirSync(xdgStateDir(), { recursive: true })
+      writeFileSync(f, JSON.stringify({ ...cur, ...(patch || {}) }, null, 2), 'utf8')
+      return { ok: true }
+    } catch (err) {
+      console.error('[state] 保存失败:', err)
+      return { ok: false, message: String(err && err.message || err) }
+    }
   })
 
   ipcMain.handle('app:info', () => getAppInfo())

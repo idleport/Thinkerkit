@@ -46,6 +46,10 @@ const api = {
   registerScreenshotShortcut: (acc) => ipcRenderer.invoke('screenshot:register', acc),
   clearScreenshotShortcut: () => ipcRenderer.invoke('screenshot:clear'),
   captureScreenshotNow: () => ipcRenderer.invoke('screenshot:captureNow'),
+  getNotes: () => ipcRenderer.invoke('notes:get'),
+  saveNotes: (text) => ipcRenderer.invoke('notes:save', text),
+  getState: () => ipcRenderer.invoke('state:get'),
+  saveState: (patch) => ipcRenderer.invoke('state:save', patch),
 
   // 事件订阅
   onShortcutStatus: (cb) => subscribe('shortcut:status', cb),

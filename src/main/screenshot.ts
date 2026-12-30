@@ -4,7 +4,7 @@ import { mkdirSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import os from 'node:os'
 import { writeFile, rm } from 'node:fs/promises'
-import { loadConfig, saveConfig } from './config'
+import { loadConfig, saveConfig, xdgDataDir } from './config'
 import { isKdeDesktop, getKdeBindingStatus, registerKdeBinding, clearKdeBinding } from './kdeShortcut'
 
 const SHOT_TARGET = {
@@ -794,7 +794,7 @@ export async function runRegionScreenshot() {
   if (isCapturing) return { ok: false, message: '正在框选截图中' }
   isCapturing = true
   try {
-    const dir = join(app.getPath('pictures'), 'Thinkerkit')
+    const dir = xdgDataDir()
     mkdirSync(dir, { recursive: true })
     const file = join(dir, `screenshot-${timestampName()}.png`)
     const ok = await runSpectacleRegion(file)
@@ -876,7 +876,7 @@ ipcMain.handle('pin:exportImage', async (e, mode, dataUrl) => {
     }
     if (mode === 'save') {
       const win = BrowserWindow.fromWebContents(e.sender)
-      const dir = join(app.getPath('pictures'), 'Thinkerkit')
+      const dir = xdgDataDir()
       mkdirSync(dir, { recursive: true })
       const r = await dialog.showSaveDialog(win || undefined, {
         defaultPath: join(dir, `image-${timestampName()}.png`),

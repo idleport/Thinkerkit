@@ -2,8 +2,6 @@ import { Component, useEffect, useMemo, useState } from 'react'
 import { toolList } from './tools/registry'
 import { Home as HomeIcon, Wrench as WrenchIcon, Calculator as CalculatorIcon, StickyNote as StickyNoteIcon, Settings as SettingsIcon, Languages as LanguagesIcon } from 'lucide-react'
 
-const THEME_KEY = 'thinkerkit.theme'
-const NAV_KEY = 'thinkerkit.navCollapsed'
 
 const IconMap = {
   Calculator: CalculatorIcon,
@@ -71,42 +69,36 @@ function Home({ tools, onOpen }) {
 
 export default function App() {
   const [activeId, setActiveId] = useState('home')
-  const [theme, setTheme] = useState(() => {
-    try {
-      const saved = localStorage.getItem(THEME_KEY)
-      if (saved === 'light' || saved === 'dark') return saved
-    } catch {
-      /* ignore */
+  const [theme, setTheme] = useState('light')
+  const [navCollapsed, setNavCollapsed] = useState(false)
+  const [stateLoaded, setStateLoaded] = useState(false)
+
+  // 从 XDG State（~/.local/state/Thinkerkit/state.json）读取主题与侧栏折叠偏好
+  useEffect(() => {
+    let alive = true
+    if (window.api?.getState) {
+      window.api.getState().then((st) => {
+        if (!alive) return
+        if (st?.theme === 'light' || st?.theme === 'dark') setTheme(st.theme)
+        if (typeof st?.navCollapsed === 'boolean') setNavCollapsed(st.navCollapsed)
+        setStateLoaded(true)
+      }).catch(() => setStateLoaded(true))
+    } else {
+      setStateLoaded(true)
     }
-    return 'light'
-  })
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    try {
-      localStorage.setItem(THEME_KEY, theme)
-    } catch {
-      /* ignore */
-    }
   }, [theme])
 
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'))
 
-  const [navCollapsed, setNavCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem(NAV_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-
   useEffect(() => {
-    try {
-      localStorage.setItem(NAV_KEY, navCollapsed ? '1' : '0')
-    } catch {
-      /* ignore */
-    }
-  }, [navCollapsed])
+    if (!stateLoaded || !window.api?.saveState) return
+    window.api.saveState({ theme, navCollapsed }).catch(() => {})
+  }, [theme, navCollapsed, stateLoaded])
 
   // 弹窗里点「设置」→ 切到设置工具
   useEffect(() => {

@@ -29,6 +29,10 @@ interface ThinkerkitApi {
   registerScreenshotShortcut: (acc: string) => Promise<any>
   clearScreenshotShortcut: () => Promise<any>
   captureScreenshotNow: () => Promise<any>
+  getNotes: () => Promise<string>
+  saveNotes: (text: string) => Promise<{ ok: boolean; message?: string }>
+  getState: () => Promise<{ theme?: string; navCollapsed?: boolean }>
+  saveState: (patch: { theme?: string; navCollapsed?: boolean }) => Promise<{ ok: boolean; message?: string }>
   onShortcutStatus: (cb: (payload: unknown) => void) => () => void
   onShortcutCaptured: (cb: (payload: unknown) => void) => () => void
   onOpenSettings: (cb: (payload: unknown) => void) => () => void
