@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Settings as SettingsIcon } from 'lucide-react'
 
 export const meta = {
   id: 'settings',
   name: '设置',
-  icon: '⚙️',
+  icon: 'Settings',
   description: '翻译接口、目标语言与快捷键设置',
   order: 900
 }
@@ -433,7 +434,7 @@ export default function SettingsTool() {
   return (
     <section className="panel tool">
       <header className="tool-head">
-        <h2>⚙️ 设置</h2>
+        <h2><SettingsIcon /> 设置</h2>
         <span className="muted">点下方分类切换；改完任意分类点底部「保存」统一生效</span>
       </header>
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './translate.css'
+import { Languages } from 'lucide-react'
 
 const LANGS = [
   { code: 'zh-CN', label: '简体中文' },
@@ -116,7 +117,7 @@ export default function TranslatePopup() {
   return (
     <div className="tp">
       <header className="tp-head">
-        <span>🈶 划词翻译（{auto ? '自动' : '手动'}）</span>
+        <span><Languages /> 划词翻译（{auto ? '自动' : '手动'}）</span>
         <button className="tp-close" title="关闭" onClick={() => window.api.closeTranslateWindow()}>
           ✕
         </button>

@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { Calculator as CalculatorIcon } from 'lucide-react'
 
 export const meta = {
   id: 'calculator',
   name: '计算器',
-  icon: '🧮',
+  icon: 'Calculator',
   description: '简单的四则运算',
   order: 20
 }
@@ -109,7 +110,7 @@ export default function CalculatorTool() {
   return (
     <section className="panel tool">
       <header className="tool-head">
-        <h2>🧮 计算器</h2>
+        <h2><CalculatorIcon /> 计算器</h2>
       </header>
 
       <div className="calc-display">

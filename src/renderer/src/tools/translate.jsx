@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { Languages as LanguagesIcon } from 'lucide-react'
 
 export const meta = {
   id: 'translate',
   name: '翻译',
-  icon: '🈶',
+  icon: 'Languages',
   description: '用大模型把文本翻译成目标语言',
   order: 30
 }
@@ -45,7 +46,7 @@ export default function TranslateTool() {
   return (
     <section className="panel tool">
       <header className="tool-head">
-        <h2>🈶 翻译</h2>
+        <h2><LanguagesIcon /> 翻译</h2>
         <span className="muted">用大模型翻译</span>
       </header>
       <p className="muted">粘贴或输入文本，选择目标语言后点「翻译」即可。接口在「设置」里配置。</p>

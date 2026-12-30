@@ -1,8 +1,17 @@
 import { Component, useEffect, useMemo, useState } from 'react'
 import { toolList } from './tools/registry'
+import { Home as HomeIcon, Wrench as WrenchIcon, Calculator as CalculatorIcon, StickyNote as StickyNoteIcon, Settings as SettingsIcon, Languages as LanguagesIcon } from 'lucide-react'
 
 const THEME_KEY = 'thinkerkit.theme'
 const NAV_KEY = 'thinkerkit.navCollapsed'
+
+const IconMap = {
+  Calculator: CalculatorIcon,
+  StickyNote: StickyNoteIcon,
+  Settings: SettingsIcon,
+  Languages: LanguagesIcon,
+  Wrench: WrenchIcon,
+}
 
 // 单个工具组件崩溃时兜底，避免整个应用白屏
 class ToolErrorBoundary extends Component {
@@ -44,13 +53,16 @@ function Home({ tools, onOpen }) {
         </p>
       ) : (
         <div className="cards">
-          {tools.map((t) => (
+          {tools.map((t) => {
+            const CardIcon = (t.icon ? IconMap[t.icon] : null) || WrenchIcon
+            return (
             <button key={t.id} className="card" onClick={() => onOpen(t.id)}>
-              <span className="card-icon">{t.icon || '🧰'}</span>
+              <span className="card-icon"><CardIcon /></span>
               <span className="card-title">{t.name}</span>
               {t.description ? <span className="card-desc">{t.description}</span> : null}
             </button>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
@@ -151,20 +163,23 @@ export default function App() {
             onClick={() => setActiveId('home')}
             title="首页"
           >
-            <span className="nav-icon">🏠</span>
+            <span className="nav-icon"><HomeIcon /></span>
             <span className="nav-label">首页</span>
           </button>
-          {toolList.map((t) => (
+          {toolList.map((t) => {
+            const NavIcon = (t.icon ? IconMap[t.icon] : null) || WrenchIcon
+            return (
             <button
               key={t.id}
               className={'nav-item' + (activeId === t.id ? ' active' : '')}
               onClick={() => setActiveId(t.id)}
               title={t.name}
             >
-              <span className="nav-icon">{t.icon || '🧰'}</span>
+              <span className="nav-icon"><NavIcon /></span>
               <span className="nav-label">{t.name}</span>
             </button>
-          ))}
+            )
+          })}
         </nav>
         <div className="sidebar-foot">
           <button
