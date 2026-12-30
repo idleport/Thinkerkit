@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import os from 'node:os'
 import { writeFile, rm } from 'node:fs/promises'
 import { loadConfig, saveConfig } from './config'
-import { isKdeDesktop, getKdeBindingStatus, registerKdeBinding, clearKdeBinding } from './kdeShortcut.js'
+import { isKdeDesktop, getKdeBindingStatus, registerKdeBinding, clearKdeBinding } from './kdeShortcut'
 
 const SHOT_TARGET = {
   id: 'thinkerkit-screenshot.desktop',
@@ -810,7 +810,7 @@ export async function runRegionScreenshot() {
         }
       } catch (clipErr) {
         console.warn('[screenshot] Electron 剪贴板写入失败，尝试 wl-copy:', clipErr)
-        await new Promise((resolve) => {
+        await new Promise<void>((resolve) => {
           try {
             const p = spawn('wl-copy', ['--type', 'image/png'])
             p.on('error', () => resolve())

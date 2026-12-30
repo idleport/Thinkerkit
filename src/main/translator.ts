@@ -1,5 +1,5 @@
 import { loadConfig, getActiveProviderConfig, decryptProviderKey } from './config'
-import { translateWithFetch, normalizeKind } from './translationCore.mjs'
+import { translateWithFetch, normalizeKind } from './translationCore'
 import { getSessionFetch } from './netSession'
 
 /**

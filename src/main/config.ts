@@ -1,7 +1,7 @@
 import { app, safeStorage } from 'electron'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
-import { DEFAULT_STYLE_PROMPT } from './translationCore.mjs'
+import { DEFAULT_STYLE_PROMPT } from './translationCore'
 
 function defaultProvider(id, baseURL, model) {
   return {
@@ -84,7 +84,7 @@ function deepMerge(base, patch) {
   return out
 }
 
-export function loadConfig() {
+export function loadConfig(): Record<string, any> {
   if (cache) return cache
   let raw = {}
   try {

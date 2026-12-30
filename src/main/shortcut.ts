@@ -8,7 +8,7 @@ import {
   registerKdeShortcut,
   clearKdeShortcut,
   triggerKdeShortcutNow
-} from './kdeShortcut.js'
+} from './kdeShortcut'
 
 let status = { ok: false, accelerator: null, reason: '未初始化', backend: null }
 

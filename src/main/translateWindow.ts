@@ -1,7 +1,7 @@
 import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import { loadConfig } from './config'
-import { getAppIcon } from './tray.js'
+import { getAppIcon } from './tray'
 
 let win = null
 let pending = null

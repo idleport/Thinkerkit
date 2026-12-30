@@ -19,12 +19,12 @@ import {
   testShortcutNow,
   triggerFromSelectionNow
 } from './shortcut'
-import { isKdeDesktop } from './kdeShortcut.js'
-import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray.js'
-import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut, getPinFileByWebContentsId } from './screenshot.js'
-import { registerOcrIpc } from './ocr.js'
+import { isKdeDesktop } from './kdeShortcut'
+import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray'
+import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut, getPinFileByWebContentsId } from './screenshot'
+import { registerOcrIpc } from './ocr'
 import { applyProxy, getTranslateSession } from './netSession'
-import { normalizeModels } from './modelsCore.mjs'
+import { normalizeModels } from './modelsCore'
 
 if (process.platform === 'linux') app.setDesktopName('thinkerkit.desktop')
 

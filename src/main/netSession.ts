@@ -1,5 +1,5 @@
 import { session } from 'electron'
-import { buildProxyConfig } from './proxyConfig.mjs'
+import { buildProxyConfig } from './proxyConfig'
 
 // 为每个接口维护独立的内存网络会话：各自代理互不影响，也不影响应用窗口网络/热更新。
 const PARTITION_PREFIX = 'translate-net'
