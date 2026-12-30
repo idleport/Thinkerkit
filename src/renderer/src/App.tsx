@@ -14,10 +14,10 @@ const IconMap = {
 }
 
 // 单个工具组件崩溃时兜底，避免整个应用白屏
-class ToolErrorBoundary extends Component {
-  constructor(props) {
+class ToolErrorBoundary extends Component<{ children?: React.ReactNode }> {
+  state: { error: unknown } = { error: null }
+  constructor(props: { children?: React.ReactNode }) {
     super(props)
-    this.state = { error: null }
   }
   static getDerivedStateFromError(error) {
     return { error }
@@ -30,7 +30,7 @@ class ToolErrorBoundary extends Component {
       return (
         <div className="panel error-panel">
           <h2>这个工具出错了</h2>
-          <p className="muted">错误信息：{String(this.state.error?.message || this.state.error)}</p>
+          <p className="muted">错误信息：{String((this.state.error as { message?: string })?.message || this.state.error)}</p>
           <p className="muted">其他工具仍可正常使用，切换即可。</p>
         </div>
       )

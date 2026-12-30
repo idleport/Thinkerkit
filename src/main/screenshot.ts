@@ -106,9 +106,10 @@ async function runSpectacleRegion(outFile) {
   return new Promise((resolve) => {
     const child = execFile('spectacle', ['-r', '-b', '-n', '-o', outFile], { timeout: 120000 }, () => {})
     let exited = false
+    let exitCode: number | null = null
     child.on('exit', (code) => {
       exited = true
-      child.exitCodeValue = code
+      exitCode = code
     })
     const start = Date.now()
     let graceStart = null
@@ -804,7 +805,7 @@ export async function runRegionScreenshot() {
     if (!img.isEmpty()) {
       try {
         if (typeof clipboard.write === 'function' && ClipboardItem) {
-          await clipboard.write([new ClipboardItem({ 'image/png': new Blob([img.toPNG()], { type: 'image/png' }) })])
+          await clipboard.write([new ClipboardItem({ 'image/png': new Blob([img.toPNG() as unknown as BlobPart], { type: 'image/png' }) })])
         } else {
           throw new Error('clipboard.write unavailable')
         }

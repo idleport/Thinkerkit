@@ -89,13 +89,13 @@ export function registerGlobalShortcut() {
   unregisterAllElectron()
   const t = loadConfig().translation
   if (!t.shortcut) {
-    status = { ok: false, accelerator: '', reason: '未设置快捷键' }
+    status = { ok: false, accelerator: '', backend: null, reason: '未设置快捷键' }
     return status
   }
   const ok = tryRegisterElectron(t.shortcut)
   status = ok
-    ? { ok: true, accelerator: t.shortcut, reason: '' }
-    : { ok: false, accelerator: t.shortcut, reason: '全局快捷键注册失败（可能被其他程序占用）' }
+    ? { ok: true, accelerator: t.shortcut, backend: null, reason: '' }
+    : { ok: false, accelerator: t.shortcut, backend: null, reason: '全局快捷键注册失败（可能被其他程序占用）' }
   return status
 }
 
@@ -114,16 +114,16 @@ export async function registerShortcut(accelerator) {
 
   unregisterAllElectron()
   if (!acc) {
-    status = { ok: false, accelerator: '', reason: '快捷键不能为空' }
+    status = { ok: false, accelerator: '', backend: null, reason: '快捷键不能为空' }
     return { ...status, message: '快捷键不能为空' }
   }
   const ok = tryRegisterElectron(acc)
   if (ok) {
     saveConfig({ translation: { shortcut: acc } })
-    status = { ok: true, accelerator: acc, reason: '' }
+    status = { ok: true, accelerator: acc, backend: null, reason: '' }
     return { ...status, message: `已注册全局快捷键 ${acc}` }
   }
-  status = { ok: false, accelerator: acc, reason: '注册失败（可能被其他程序占用）' }
+  status = { ok: false, accelerator: acc, backend: null, reason: '注册失败（可能被其他程序占用）' }
   return { ...status, message: status.reason }
 }
 
@@ -140,7 +140,7 @@ export async function clearShortcut() {
   }
   unregisterAllElectron()
   saveConfig({ translation: { shortcut: '' } })
-  status = { ok: false, accelerator: '', reason: '已清除快捷键' }
+  status = { ok: false, accelerator: '', backend: null, reason: '已清除快捷键' }
   return { ...status, message: '已清除并注销全局快捷键' }
 }
 

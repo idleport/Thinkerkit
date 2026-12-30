@@ -40,7 +40,7 @@ sys.stdout.write('${MARK}' + json.dumps(out, ensure_ascii=False) + chr(10))
 sys.stdout.flush()
 `
 
-const runningChildren = new Set()
+const runningChildren = new Set<import("node:child_process").ChildProcess>()
 
 app.on('will-quit', () => {
   for (const c of runningChildren) {
@@ -53,13 +53,13 @@ app.on('will-quit', () => {
   runningChildren.clear()
 })
 
-export function recognizeImage(file) {
+export function recognizeImage(file: string): Promise<{ ok: boolean; message?: string; text?: string; items?: unknown[]; imgW?: number; imgH?: number }> {
   return new Promise((resolve) => {
     if (!existsSync(OCR_PYTHON)) {
       resolve({ ok: false, message: '未找到 RapidOCR Python 环境' })
       return
     }
-    let child
+    let child: import("node:child_process").ChildProcess | undefined
     try {
       child = spawn(OCR_PYTHON, ['-u', '-c', PY_SCRIPT, file], {
         stdio: ['ignore', 'pipe', 'pipe'],

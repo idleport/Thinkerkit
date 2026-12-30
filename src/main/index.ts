@@ -83,7 +83,7 @@ function focusMainWindow(openSettings = false) {
 }
 
 function createWindow(openSettingsOnLoad = false) {
-  const useSystemFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
+  const useSystemFrame = !loadConfig().ui || (loadConfig().ui as { useSystemTitleBar?: boolean }).useSystemTitleBar !== false
   const win = new BrowserWindow({
     width: 900,
     height: 640,
@@ -152,11 +152,12 @@ function registerIpc() {
   ipcMain.handle('settings:save', async (_e, patch) => {
     const p = patch || {}
     const { apiKey } = p
-    const prevUseFrame = !loadConfig().ui || loadConfig().ui.useSystemTitleBar !== false
-    const uiPatch = {}
-    if (typeof p.useSystemTitleBar === 'boolean') uiPatch.useSystemTitleBar = p.useSystemTitleBar
-    if (typeof p.closeToTray === 'boolean') uiPatch.closeToTray = p.closeToTray
-    if (typeof p.showOnStartup === 'boolean') uiPatch.showOnStartup = p.showOnStartup
+    const prevUseFrame = !loadConfig().ui || (loadConfig().ui as any).useSystemTitleBar !== false
+    const uiPatch: { useSystemTitleBar?: boolean; closeToTray?: boolean; showOnStartup?: boolean } = {}
+    const pp = p as { useSystemTitleBar?: boolean; closeToTray?: boolean; showOnStartup?: boolean }
+    if (typeof pp.useSystemTitleBar === 'boolean') uiPatch.useSystemTitleBar = pp.useSystemTitleBar
+    if (typeof pp.closeToTray === 'boolean') uiPatch.closeToTray = pp.closeToTray
+    if (typeof pp.showOnStartup === 'boolean') uiPatch.showOnStartup = pp.showOnStartup
     if (Object.keys(uiPatch).length) saveConfig({ ui: uiPatch })
 
     // 多接口：传入 providers 时整体保存，并把新填的 Key 加密进对应项

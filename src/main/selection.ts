@@ -32,9 +32,9 @@ export async function readSelectedText(maxChars = 4000) {
 
   if (!text) {
     try {
-      const r = clipboard.selection && clipboard.selection.readText
+      const r = (clipboard.selection as { readText?: () => Promise<string> } | undefined) && (clipboard.selection as { readText?: () => Promise<string> }).readText
         ? await clipboard.selection.readText()
-        : await clipboard.readText('selection')
+        : await clipboard.readText()
       text = typeof r === 'string' ? r : ''
     } catch {
       /* ignore */

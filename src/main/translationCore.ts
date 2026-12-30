@@ -147,7 +147,7 @@ export function buildTranslationRequest(cfg, text, targetLang) {
     if (!cfg.model) throw new Error('未配置模型（model）')
     const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(base)
     if (!cfg.apiKey && !isLocal) throw new Error('尚未配置 API Key，请到「设置」里填写')
-    const headers = { 'Content-Type': 'application/json' }
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
     if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`
     return {
       url: `${base}/chat/completions`,

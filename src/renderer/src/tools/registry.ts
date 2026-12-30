@@ -5,7 +5,7 @@ const modules = import.meta.glob('./*.{tsx,jsx}', { eager: true })
 const seen = new Set()
 
 export const toolList = Object.entries(modules)
-  .map(([path, mod]) => {
+  .map(([path, mod]: [string, { meta?: { id: string; name: string; order?: number; icon?: string }; default?: React.ComponentType }]) => {
     const meta = mod.meta
     if (!meta || !meta.id || !meta.name) {
       console.warn(`[tool] 已忽略缺少 meta（需含 id、name）的工具文件: ${path}`)
