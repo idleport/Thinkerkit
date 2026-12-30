@@ -455,6 +455,14 @@ if (!gotLock) {
     if (uiPrefs().showOnStartup) createWindow()
     syncTray()
     refreshShortcutStatus().catch(() => {})
+    // 快捷键门禁：--translate/--screenshot 由快捷键触发，只有在应用已在运行时
+    // 才会由「已有实例」经 second-instance 转发到这里执行翻译/截图。
+    // 若本次是新进程直接拿到锁（说明应用未在运行），则不建窗、不翻译，直接退出，
+    // 保证快捷键只在应用运行时可用，退出后按快捷键不会自动拉起应用。
+    if (isTranslateInvoke || isScreenshotInvoke) {
+      app.quit()
+      return
+    }
     // 启动时为每个已配置接口应用其代理
     try {
       const pub = getPublicSettings()
@@ -473,13 +481,7 @@ if (!gotLock) {
     } catch (err) {
       console.error('[proxy] 启动时应用代理失败:', err)
     }
-    if (isTranslateInvoke) {
-      setTimeout(() => triggerFromSelectionNow(), 700)
-    }
     restoreScreenshotShortcut()
-    if (isScreenshotInvoke) {
-      setTimeout(() => runRegionScreenshot(), 700)
-    }
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
