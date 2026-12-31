@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, clipboard } from 'electron'
+import { app, BrowserWindow, ipcMain, clipboard, dialog } from 'electron'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import {
@@ -27,7 +27,7 @@ import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray'
 import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut, getPinFileByWebContentsId } from './screenshot'
 import { registerOcrIpc } from './ocr'
 import { migrateLegacyScreenshots } from './migrateLegacy'
-import { registerPluginScheme, registerPluginProtocol, listPlugins, readPluginData, writePluginData } from './plugins'
+import { registerPluginScheme, registerPluginProtocol, listPlugins, readPluginData, writePluginData, installPluginFromDir, uninstallPlugin } from './plugins'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore'
 
@@ -439,6 +439,30 @@ function registerIpc() {
   ipcMain.handle('plugins:list', () => listPlugins())
   ipcMain.handle('pluginData:read', (_e, id: string, rel: string) => readPluginData(id, rel))
   ipcMain.handle('pluginData:write', (_e, id: string, rel: string, content: string) => writePluginData(id, rel, content))
+  ipcMain.handle('plugins:install', async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const r = await dialog.showOpenDialog(win || undefined, {
+      title: '选择插件目录',
+      properties: ['openDirectory']
+    })
+    if (r.canceled || !r.filePaths.length) return { ok: false, cancelled: true }
+    return installPluginFromDir(r.filePaths[0])
+  })
+  ipcMain.handle('plugins:uninstall', async (e, id: string) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const info = listPlugins().find((p) => p.id === id)
+    const name = info?.name || id
+    const r = await dialog.showMessageBox(win || undefined, {
+      type: 'warning',
+      buttons: ['取消', '卸载'],
+      defaultId: 0,
+      cancelId: 0,
+      message: `卸载插件「${name}」？`,
+      detail: '会删除该插件的目录，包括插件自己的数据（data/），且无法恢复。'
+    })
+    if (r.response !== 1) return { ok: false, cancelled: true }
+    return uninstallPlugin(id)
+  })
 
   // XDG 便签（~/.local/share/thinkerkit/notes/notes.md）
   const notesPath = () => join(xdgDataDir(), 'notes', 'notes.md')

@@ -60,6 +60,8 @@ npm run dev
 
 插件自身的数据通过 `window.__thinkerkit.pluginData` 读写，落在该插件的 `~/.local/share/thinkerkit/plugins/<id>/data/` 目录内（路径越界会被拒绝）。
 
+可在应用的「设置 → 插件」里启用或禁用插件，切换立即生效（禁用状态存在 `~/.local/state/thinkerkit/state.json` 的 `disabledPlugins`）；也可点「安装插件」选择本地插件目录安装，或点「卸载」删除插件（会连同插件的 `data/` 一起删除）。
+
 ## 数据存放位置（XDG）
 
 - 配置：`~/.config/thinkerkit/thinkerkit.config.json`（含加密的 API Key）

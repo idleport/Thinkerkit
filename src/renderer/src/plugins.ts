@@ -81,6 +81,7 @@ export async function loadPluginTools(): Promise<PluginTool[]> {
 
   const out: PluginTool[] = []
   for (const p of list) {
+    if (p.enabled === false) continue // 禁用的插件不加载
     try {
       const mod = await import(/* @vite-ignore */ p.url)
       const Component = mod.default

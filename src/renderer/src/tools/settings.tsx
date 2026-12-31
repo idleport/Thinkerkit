@@ -104,6 +104,10 @@ export default function SettingsTool() {
   const [shotAcc, setShotAcc] = useState('')
   const [shotStatus, setShotStatus] = useState({ ok: false, msg: '' })
   const [shotBusy, setShotBusy] = useState(false)
+  // 插件
+  const [plugins, setPlugins] = useState([])
+  const [pluginMsg, setPluginMsg] = useState('')
+  const [pluginBusy, setPluginBusy] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -130,12 +134,88 @@ export default function SettingsTool() {
     return () => { alive = false }
   }, [])
 
+  // 切到「插件」分类时读取插件列表（含启用状态）
+  useEffect(() => {
+    if (tab !== 'plugins') return
+    let alive = true
+    window.api.getPlugins().then((list) => {
+      if (alive) setPlugins(list || [])
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [tab])
+
   if (!s) {
     return (
       <section className="panel tool">
         <p className="muted">加载中…</p>
       </section>
     )
+  }
+
+  async function refreshPlugins() {
+    try {
+      const list = await window.api.getPlugins()
+      setPlugins(list || [])
+      window.dispatchEvent(new CustomEvent('thinkerkit:plugins-changed'))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 选择本地插件目录并安装
+  async function installPlugin() {
+    setPluginBusy(true)
+    setPluginMsg('')
+    try {
+      const r = await window.api.installPlugin()
+      if (!r || !r.ok) {
+        if (!(r && r.cancelled)) setPluginMsg('安装失败：' + ((r && r.message) || '未知错误'))
+        return
+      }
+      await refreshPlugins()
+      setPluginMsg(`已安装「${r.name || r.id}」`)
+    } catch (err) {
+      setPluginMsg('安装失败：' + String((err && err.message) || err))
+    } finally {
+      setPluginBusy(false)
+    }
+  }
+
+  // 卸载插件（主进程会弹确认框，确认后删除插件目录）
+  async function uninstallPlugin(pl) {
+    setPluginMsg('')
+    try {
+      const r = await window.api.uninstallPlugin(pl.id)
+      if (!r || !r.ok) {
+        if (!(r && r.cancelled)) setPluginMsg('卸载失败：' + ((r && r.message) || '未知错误'))
+        return
+      }
+      await refreshPlugins()
+      setPluginMsg(`已卸载「${pl.name}」`)
+    } catch (err) {
+      setPluginMsg('卸载失败：' + String((err && err.message) || err))
+    }
+  }
+
+  // 切换某个插件的启用/禁用：写入 state.json 的 disabledPlugins，并通知 App 立即刷新
+  async function togglePlugin(pl) {
+    const disabled = new Set(plugins.filter((x) => x.enabled === false).map((x) => x.id))
+    const nextEnabled = pl.enabled === false // 当前禁用 → 点击后启用
+    if (nextEnabled) disabled.delete(pl.id)
+    else disabled.add(pl.id)
+    setPluginMsg('')
+    try {
+      const r = await window.api.saveState({ disabledPlugins: Array.from(disabled) })
+      if (!r || !r.ok) {
+        setPluginMsg('保存失败：' + (r?.message || '未知错误'))
+        return
+      }
+      setPlugins((prev) => prev.map((x) => (x.id === pl.id ? { ...x, enabled: nextEnabled } : x)))
+      window.dispatchEvent(new CustomEvent('thinkerkit:plugins-changed'))
+      setPluginMsg(nextEnabled ? `已启用「${pl.name}」` : `已禁用「${pl.name}」`)
+    } catch (err) {
+      setPluginMsg('保存失败：' + String((err && err.message) || err))
+    }
   }
 
   function change(key, value) {
@@ -435,17 +515,19 @@ export default function SettingsTool() {
     <section className="panel tool">
       <header className="tool-head">
         <h2><SettingsIcon /> 设置</h2>
-        <span className="muted">点下方分类切换；改完任意分类点底部「保存」统一生效</span>
+        <span className="muted">点左侧分类切换；改完任意分类点底部「保存」统一生效</span>
       </header>
 
-      <div className="settings-tabs">
+      <div className="settings-layout">
+      <nav className="settings-tabs">
         {[
           { id: 'providers', label: '接口配置' },
           { id: 'shortcut', label: '快捷键' },
           { id: 'screenshot', label: '截图' },
           { id: 'translate', label: '翻译与提示词' },
           { id: 'proxy', label: '网络代理' },
-          { id: 'ui', label: '界面外观' }
+          { id: 'ui', label: '界面外观' },
+          { id: 'plugins', label: '插件' }
         ].map((t) => (
           <button
             key={t.id}
@@ -455,8 +537,9 @@ export default function SettingsTool() {
             {t.label}
           </button>
         ))}
-      </div>
+      </nav>
 
+      <div className="settings-body">
       {tab === 'providers' ? (
       <div className="providers-block">
         <div className="section-row">
@@ -972,6 +1055,52 @@ export default function SettingsTool() {
       </div>
       ) : null}
 
+      {tab === 'plugins' ? (
+      <div>
+        <div className="section-row">
+          <h3 className="section-title">插件</h3>
+          <button className="btn small primary" disabled={pluginBusy} onClick={() => installPlugin()}>
+            {pluginBusy ? '安装中…' : '安装插件'}
+          </button>
+        </div>
+        <p className="muted">
+          插件位于 ~/.local/share/thinkerkit/plugins/。启用或禁用会立即生效。
+        </p>
+        {plugins.length === 0 ? (
+          <p className="muted">还没有安装插件。</p>
+        ) : (
+          <div className="plugin-list">
+            {plugins.map((pl) => {
+              const enabled = pl.enabled !== false
+              return (
+                <div key={pl.id} className="plugin-row">
+                  <span className="plugin-info">
+                    {pl.name}
+                    {pl.version ? <span className="muted"> v{pl.version}</span> : null}
+                    {pl.description ? (
+                      <span className="muted" style={{ display: 'block', fontSize: 12 }}>{pl.description}</span>
+                    ) : null}
+                  </span>
+                  <div className="plugin-actions">
+                    <button
+                      className={'btn small' + (enabled ? ' primary' : '')}
+                      onClick={() => togglePlugin(pl)}
+                    >
+                      {enabled ? '关闭' : '开启'}
+                    </button>
+                    <button className="btn small" onClick={() => uninstallPlugin(pl)}>
+                      卸载
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {pluginMsg ? <span className="muted">{pluginMsg}</span> : null}
+      </div>
+      ) : null}
+
       {tab === 'proxy' ? (
       <div className="proxy-block">
         <h3 className="section-title">网络代理</h3>
@@ -1075,6 +1204,8 @@ export default function SettingsTool() {
         <p className="hint" style={{ margin: '6px 0 0' }}>
           API Key 保存在本机（优先用系统密钥环加密），只在主进程使用，不会暴露给页面。
         </p>
+      </div>
+      </div>
       </div>
     </section>
   )

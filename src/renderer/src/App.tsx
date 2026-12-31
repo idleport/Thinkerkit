@@ -78,10 +78,18 @@ export default function App() {
   // 加载外部插件（~/.local/share/thinkerkit/plugins/），坏插件跳过，不影响内置工具
   useEffect(() => {
     let alive = true
-    loadPluginTools().then((list) => {
-      if (alive) setPluginTools(list)
-    }).catch(() => {})
-    return () => { alive = false }
+    const reload = () => {
+      loadPluginTools().then((list) => {
+        if (alive) setPluginTools(list)
+      }).catch(() => {})
+    }
+    reload()
+    // 设置页切换插件的启用/禁用后，立即重新加载插件列表
+    window.addEventListener('thinkerkit:plugins-changed', reload)
+    return () => {
+      alive = false
+      window.removeEventListener('thinkerkit:plugins-changed', reload)
+    }
   }, [])
 
   const allTools = useMemo(() => {

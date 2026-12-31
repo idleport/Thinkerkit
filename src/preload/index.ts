@@ -69,6 +69,8 @@ const api = {
   getPlugins: () => ipcRenderer.invoke('plugins:list'),
   pluginDataRead: (id, rel) => ipcRenderer.invoke('pluginData:read', id, rel),
   pluginDataWrite: (id, rel, content) => ipcRenderer.invoke('pluginData:write', id, rel, content),
+  installPlugin: () => ipcRenderer.invoke('plugins:install'),
+  uninstallPlugin: (id) => ipcRenderer.invoke('plugins:uninstall', id),
 
   // 事件订阅
   onShortcutStatus: (cb) => subscribe('shortcut:status', cb),
