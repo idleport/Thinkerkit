@@ -1,5 +1,6 @@
-import { Component, useEffect, useMemo, useState } from 'react'
+import { Component, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { toolList } from './tools/registry'
+import { loadPluginTools, bindActivePlugin, type PluginTool } from './plugins'
 import { Home as HomeIcon, Wrench as WrenchIcon, Calculator as CalculatorIcon, StickyNote as StickyNoteIcon, Settings as SettingsIcon, Languages as LanguagesIcon } from 'lucide-react'
 
 
@@ -72,6 +73,23 @@ export default function App() {
   const [theme, setTheme] = useState('light')
   const [navCollapsed, setNavCollapsed] = useState(false)
   const [stateLoaded, setStateLoaded] = useState(false)
+  const [pluginTools, setPluginTools] = useState<PluginTool[]>([])
+
+  // 加载外部插件（~/.local/share/thinkerkit/plugins/），坏插件跳过，不影响内置工具
+  useEffect(() => {
+    let alive = true
+    loadPluginTools().then((list) => {
+      if (alive) setPluginTools(list)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  const allTools = useMemo(() => {
+    const builtinIds = new Set(toolList.map((t) => t.id))
+    return [...toolList, ...pluginTools.filter((p) => !builtinIds.has(p.id))].sort(
+      (a, b) => (a.order ?? 100) - (b.order ?? 100)
+    )
+  }, [pluginTools])
 
   // 从 XDG State（~/.local/state/Thinkerkit/state.json）读取主题与侧栏折叠偏好
   useEffect(() => {
@@ -125,10 +143,16 @@ export default function App() {
   }, [])
 
   const active = useMemo(
-    () => toolList.find((t) => t.id === activeId) || null,
-    [activeId]
+    () => allTools.find((t) => t.id === activeId) || null,
+    [activeId, allTools]
   )
   const ActiveComponent = active?.Component
+
+  // 打开插件时，把它的 pluginData 绑定到当前插件的 data/ 目录。
+  // 用 useLayoutEffect：在 commit 阶段同步执行，先于插件自身的 useEffect，避免插件拿到空的 pluginData。
+  useLayoutEffect(() => {
+    bindActivePlugin(active && 'plugin' in active && active.plugin ? active.id : null)
+  }, [active])
 
   return (
     <div className="app">
@@ -158,7 +182,7 @@ export default function App() {
             <span className="nav-icon"><HomeIcon /></span>
             <span className="nav-label">首页</span>
           </button>
-          {toolList.map((t) => {
+          {allTools.map((t) => {
             const NavIcon = (t.icon ? IconMap[t.icon] : null) || WrenchIcon
             return (
             <button
@@ -186,7 +210,7 @@ export default function App() {
 
       <main className="content">
         <ToolErrorBoundary key={activeId}>
-          {ActiveComponent ? <ActiveComponent /> : <Home tools={toolList} onOpen={setActiveId} />}
+          {ActiveComponent ? <ActiveComponent /> : <Home tools={allTools} onOpen={setActiveId} />}
         </ToolErrorBoundary>
       </main>
     </div>

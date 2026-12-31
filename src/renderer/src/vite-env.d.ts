@@ -33,11 +33,24 @@ interface ThinkerkitApi {
   getNotes: () => Promise<string>
   saveNotes: (text: string) => Promise<{ ok: boolean; message?: string }>
   getState: () => Promise<{ theme?: string; navCollapsed?: boolean }>
+  getPlugins: () => Promise<PluginInfo[]>
+  pluginDataRead: (id: string, rel: string) => Promise<string | null>
+  pluginDataWrite: (id: string, rel: string, content: string) => Promise<{ ok: boolean; path?: string; message?: string }>
   saveState: (patch: { theme?: string; navCollapsed?: boolean }) => Promise<{ ok: boolean; message?: string }>
   onShortcutStatus: (cb: (payload: unknown) => void) => () => void
   onShortcutCaptured: (cb: (payload: unknown) => void) => () => void
   onOpenSettings: (cb: (payload: unknown) => void) => () => void
   onTranslateInit: (cb: (payload: unknown) => void) => () => void
+}
+
+interface PluginInfo {
+  id: string
+  name: string
+  icon?: string
+  description?: string
+  order?: number
+  version?: string
+  url: string
 }
 
 interface Window {

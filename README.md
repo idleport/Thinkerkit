@@ -47,6 +47,19 @@ npm run dev
 - **贴图交互**：左键在图上拖动平移视野，滚轮以光标为中心缩放；点「识别文字」进入选字态，按 `Esc` 或点「原文」退回浏览态；用 `Alt` + 左键拖动可移动整个贴图窗口位置。
 - **快捷键与配置**：可在应用内设置页中配置快捷键与各项参数。
 
+## 插件
+
+把插件目录放到 `~/.local/share/thinkerkit/plugins/<插件id>/`，重启应用后左侧导航就会多出这个工具。
+
+一个插件只需要两个文件：
+
+- `plugin.json`：`id`（必填，小写字母/数字/`-`/`_`）、`name`（必填）、`icon`（可选，`IconMap` 里的图标名，如 `Wrench`）、`description`、`order`、`version`、`entry`（默认 `index.js`）。
+- `index.js`：ES module，`export default` 一个 React 组件。宿主把 React 和常用 hooks 注入到 `window.__thinkerkit`，插件**不需要 import React、也不需要构建**。
+
+示例见 [examples/plugins/hello](examples/plugins/hello)。插件在宿主上下文中运行、可直接调用 `window.api`，属于受信任代码（与内置工具同级）；损坏或加载失败的插件会被跳过并记录日志，不影响其它工具。
+
+插件自身的数据通过 `window.__thinkerkit.pluginData` 读写，落在该插件的 `~/.local/share/thinkerkit/plugins/<id>/data/` 目录内（路径越界会被拒绝）。
+
 ## 数据存放位置（XDG）
 
 - 配置：`~/.config/thinkerkit/thinkerkit.config.json`（含加密的 API Key）

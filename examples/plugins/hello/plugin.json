@@ -1,0 +1,10 @@
+{
+  "id": "hello",
+  "name": "打个招呼",
+  "icon": "Wrench",
+  "description": "示例插件：演示 pluginData 读写",
+  "order": 50,
+  "version": "1.0.0",
+  "entry": "index.js",
+  "apiVersion": 1
+}

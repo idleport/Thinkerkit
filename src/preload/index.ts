@@ -66,6 +66,9 @@ const api = {
   saveNotes: (text) => ipcRenderer.invoke('notes:save', text),
   getState: () => ipcRenderer.invoke('state:get'),
   saveState: (patch) => ipcRenderer.invoke('state:save', patch),
+  getPlugins: () => ipcRenderer.invoke('plugins:list'),
+  pluginDataRead: (id, rel) => ipcRenderer.invoke('pluginData:read', id, rel),
+  pluginDataWrite: (id, rel, content) => ipcRenderer.invoke('pluginData:write', id, rel, content),
 
   // 事件订阅
   onShortcutStatus: (cb) => subscribe('shortcut:status', cb),

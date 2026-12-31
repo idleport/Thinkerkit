@@ -27,10 +27,14 @@ import { ensureTray, destroyTray, disposeTrayOnQuit, getAppIcon } from './tray'
 import { runRegionScreenshot, registerScreenshotShortcut, clearScreenshotShortcut, getScreenshotShortcutInfo, restoreScreenshotShortcut, getPinFileByWebContentsId } from './screenshot'
 import { registerOcrIpc } from './ocr'
 import { migrateLegacyScreenshots } from './migrateLegacy'
+import { registerPluginScheme, registerPluginProtocol, listPlugins, readPluginData, writePluginData } from './plugins'
 import { applyProxy, getTranslateSession } from './netSession'
 import { normalizeModels } from './modelsCore'
 
 if (process.platform === 'linux') app.setDesktopName('thinkerkit.desktop')
+
+// 插件协议特权必须在 app ready 之前登记
+registerPluginScheme()
 
 let mainWindow = null
 let isQuitting = false
@@ -429,6 +433,12 @@ function registerIpc() {
     getPinFile: getPinFileByWebContentsId,
     writeClipboard: async (text) => clipboard.writeText(String(text || ''))
   })
+
+  // 插件：自定义协议 + 清单 IPC（~/.local/share/thinkerkit/plugins/）
+  registerPluginProtocol()
+  ipcMain.handle('plugins:list', () => listPlugins())
+  ipcMain.handle('pluginData:read', (_e, id: string, rel: string) => readPluginData(id, rel))
+  ipcMain.handle('pluginData:write', (_e, id: string, rel: string, content: string) => writePluginData(id, rel, content))
 
   // XDG 便签（~/.local/share/thinkerkit/notes/notes.md）
   const notesPath = () => join(xdgDataDir(), 'notes', 'notes.md')

@@ -7,11 +7,12 @@
       CSP 说明：
       - 'unsafe-inline' 仅为让 Vite / React 热更新在开发时注入的 preamble 不被拦截；
       - 本应用不加载远程内容，风险可控；
+      - thinkerkit-plugin: 为本地插件目录协议（~/.local/share/thinkerkit/plugins/），由主进程注册；
       - 若日后要内嵌外部网页，请改为在生产环境用主进程注入严格 CSP。
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' data:"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' thinkerkit-plugin:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; font-src 'self' data:"
     />
     <title>Thinkerkit</title>
     <script>
